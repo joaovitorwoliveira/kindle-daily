@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/joaovitorwoliveira/kindle-daily/internal/download"
 )
 
 func fetchBody(t *testing.T, body string) ([]Item, error) {
@@ -47,7 +49,7 @@ func TestFetchRejectsBadResponses(t *testing.T) {
 	for name, body := range map[string]string{
 		"HTML page":     `<html><body>Blocked</body></html>`,
 		"truncated RSS": `<rss><channel><item><title>Half`,
-		"over 10 MB":    `<rss><channel></channel></rss>` + strings.Repeat(" ", maxFeedBytes),
+		"over 10 MB":    `<rss><channel></channel></rss>` + strings.Repeat(" ", download.MaxBytes),
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := fetchBody(t, body); err == nil {

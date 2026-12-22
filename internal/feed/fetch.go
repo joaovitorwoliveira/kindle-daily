@@ -5,39 +5,20 @@ import (
 	"context"
 	"encoding/xml"
 	"fmt"
-	"io"
-	"net/http"
 	"net/mail"
 	"strings"
+
+	"github.com/joaovitorwoliveira/kindle-daily/internal/download"
 )
 
-const (
-	maxFeedBytes     = 10 << 20
-	contentNamespace = "http://purl.org/rss/1.0/modules/content/"
-)
+const contentNamespace = "http://purl.org/rss/1.0/modules/content/"
 
 func Fetch(ctx context.Context, source Source) ([]Item, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, source.URL, nil)
+	response, err := download.Get(ctx, source.URL)
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "kindle-daily/0.1")
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("unexpected HTTP status %s", resp.Status)
-	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxFeedBytes+1))
-	if err != nil {
-		return nil, fmt.Errorf("read feed: %w", err)
-	}
-	if len(body) > maxFeedBytes {
-		return nil, fmt.Errorf("feed is larger than %d bytes", maxFeedBytes)
-	}
-	return parse(body)
+	return parse(response.Body)
 }
 
 type rssDocument struct {

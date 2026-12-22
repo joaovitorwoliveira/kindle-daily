@@ -4,25 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sync"
 	"time"
 
 	"github.com/joaovitorwoliveira/kindle-daily/internal/feed"
 	"github.com/joaovitorwoliveira/kindle-daily/internal/store"
 )
 
-const (
-	maxConcurrent = 3
-	sourceTimeout = 15 * time.Second
-)
-
 type FetchFunc func(context.Context, feed.Source) ([]feed.Item, error)
-
-type result struct {
-	source feed.Source
-	items  []feed.Item
-	err    error
-}
 
 func Run(ctx context.Context, db *store.Store, sources []feed.Source, fetch FetchFunc, window time.Duration) error {
 	startedAt := time.Now()
@@ -36,7 +24,7 @@ func Run(ctx context.Context, db *store.Store, sources []feed.Source, fetch Fetc
 			failed++
 		}
 		if err := db.Save(ctx, batch); err != nil {
-			return fmt.Errorf("save %s: %w", r.source.Name, err)
+			return fmt.Errorf("save %s: %w", r.input.Name, err)
 		}
 	}
 	if failed == len(sources) {
@@ -45,31 +33,10 @@ func Run(ctx context.Context, db *store.Store, sources []feed.Source, fetch Fetc
 	return nil
 }
 
-func fetchAll(ctx context.Context, sources []feed.Source, fetch FetchFunc) <-chan result {
-	results := make(chan result, len(sources))
-	slots := make(chan struct{}, maxConcurrent)
-	var wg sync.WaitGroup
-	for _, source := range sources {
-		wg.Go(func() {
-			slots <- struct{}{}
-			defer func() { <-slots }()
-			fetchCtx, cancel := context.WithTimeout(ctx, sourceTimeout)
-			defer cancel()
-			items, err := fetch(fetchCtx, source)
-			results <- result{source: source, items: items, err: err}
-		})
-	}
-	go func() {
-		wg.Wait()
-		close(results)
-	}()
-	return results
-}
-
-func newBatch(r result, startedAt time.Time, window time.Duration) store.Batch {
-	batch := store.Batch{RunAt: startedAt, Source: r.source.Name, Err: r.err}
+func newBatch(r result[feed.Source, []feed.Item], startedAt time.Time, window time.Duration) store.Batch {
+	batch := store.Batch{RunAt: startedAt, Source: r.input.Name, Err: r.err}
 	cutoff := startedAt.Add(-window)
-	for _, item := range r.items {
+	for _, item := range r.output {
 		key, err := normalizeURL(item.URL)
 		if err != nil {
 			batch.Invalid++
