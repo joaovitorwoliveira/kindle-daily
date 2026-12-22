@@ -16,7 +16,6 @@ const (
 	contentNamespace = "http://purl.org/rss/1.0/modules/content/"
 )
 
-// Fetch downloads one source. The context sets the deadline.
 func Fetch(ctx context.Context, source Source) ([]Item, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, source.URL, nil)
 	if err != nil {
@@ -61,7 +60,6 @@ func parse(body []byte) ([]Item, error) {
 		var item Item
 		var description, content string
 		for _, field := range entry.Fields {
-			// The namespace separates <description> from extensions such as <media:description>.
 			switch field.XMLName {
 			case xml.Name{Local: "title"}:
 				item.Title = strings.TrimSpace(field.Value)

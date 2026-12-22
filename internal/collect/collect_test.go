@@ -16,7 +16,6 @@ import (
 
 func TestSilentSourcesTimeOutWithAtMostThreeAtOnce(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "news.db")
-	// synctest uses a fake clock, so the 15-second deadlines pass instantly.
 	synctest.Test(t, func(t *testing.T) {
 		db, err := store.Open(t.Context(), path)
 		if err != nil {

@@ -1,4 +1,3 @@
-// Package collect coordinates one collection run.
 package collect
 
 import (
@@ -25,13 +24,10 @@ type result struct {
 	err    error
 }
 
-// Run fetches every source and saves each one as soon as it arrives.
-// A failed source is recorded and does not stop the others.
 func Run(ctx context.Context, db *store.Store, sources []feed.Source, fetch FetchFunc, window time.Duration) error {
 	startedAt := time.Now()
 	failed := 0
 	for r := range fetchAll(ctx, sources, fetch) {
-		// An interrupted run is not a source failure, so it is not recorded as one.
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
@@ -49,8 +45,6 @@ func Run(ctx context.Context, db *store.Store, sources []feed.Source, fetch Fetc
 	return nil
 }
 
-// fetchAll runs up to maxConcurrent downloads at once. Goroutines only
-// download. The caller reads the channel alone, so SQLite has a single writer.
 func fetchAll(ctx context.Context, sources []feed.Source, fetch FetchFunc) <-chan result {
 	results := make(chan result, len(sources))
 	slots := make(chan struct{}, maxConcurrent)

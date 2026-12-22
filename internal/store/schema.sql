@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS fetches (
     id            INTEGER PRIMARY KEY,
     run_at        TEXT NOT NULL,
     source        TEXT NOT NULL,
-    error         TEXT, -- NULL means the fetch worked
+    error         TEXT,
     new_items     INTEGER NOT NULL,
     repeated      INTEGER NOT NULL,
     out_of_window INTEGER NOT NULL,

@@ -1,4 +1,3 @@
-// Package store keeps collected news in a SQLite file.
 package store
 
 import (
@@ -18,14 +17,12 @@ import (
 //go:embed schema.sql
 var schema string
 
-// timeFormat has a fixed width, so SQLite can compare dates as text.
 const timeFormat = "2006-01-02T15:04:05.000Z"
 
 var ErrNoRuns = errors.New("nothing collected yet")
 
 type Store struct{ db *sql.DB }
 
-// Batch is everything one run learned from one source.
 type Batch struct {
 	RunAt       time.Time
 	Source      string
@@ -36,7 +33,7 @@ type Batch struct {
 }
 
 type Entry struct {
-	Key string // normalized URL
+	Key string
 	feed.Item
 }
 
@@ -49,7 +46,6 @@ type Fetch struct {
 	Invalid     int
 }
 
-// Story is one normalized URL and every source that carried it.
 type Story struct {
 	Occurrences []Occurrence
 }
@@ -62,7 +58,6 @@ type Occurrence struct {
 	PublishedAt time.Time
 }
 
-// Open opens the database for writing and creates it when needed.
 func Open(ctx context.Context, path string) (*Store, error) {
 	db, err := open(path, "rwc")
 	if err != nil {
@@ -75,7 +70,6 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	return &Store{db}, nil
 }
 
-// OpenReadOnly opens an existing database without changing it.
 func OpenReadOnly(path string) (*Store, error) {
 	db, err := open(path, "ro")
 	if err != nil {
@@ -97,8 +91,6 @@ func open(path, mode string) (*sql.DB, error) {
 
 func (s *Store) Close() error { return s.db.Close() }
 
-// Save writes a batch in one transaction: a source is stored whole or not at all.
-// Saving a known story again keeps its first version.
 func (s *Store) Save(ctx context.Context, b Batch) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -143,7 +135,6 @@ func (s *Store) Save(ctx context.Context, b Batch) error {
 	return tx.Commit()
 }
 
-// LatestRun returns when the last run started and what happened to each source.
 func (s *Store) LatestRun(ctx context.Context) (time.Time, []Fetch, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT run_at, source, COALESCE(error, ''), new_items, repeated, out_of_window, invalid
@@ -171,8 +162,6 @@ func (s *Store) LatestRun(ctx context.Context) (time.Time, []Fetch, error) {
 	return at, fetches, err
 }
 
-// StoriesSince returns recent stories, newest first. A story without a date
-// counts from the moment it was collected.
 func (s *Store) StoriesSince(ctx context.Context, cutoff time.Time) ([]Story, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		WITH recent AS (

@@ -22,11 +22,9 @@ func TestSaveStoresWholeBatchOrNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// The same source cannot be recorded twice in one run, so this fails after its entry is inserted.
 	if err := db.Save(t.Context(), Batch{RunAt: now, Source: "A", Entries: []Entry{entry("https://b", "Partial")}}); err == nil {
 		t.Fatal("duplicate batch was accepted")
 	}
-	// A later run may bring edited text. The first version stays.
 	if err := db.Save(t.Context(), Batch{RunAt: now.Add(time.Second), Source: "A", Entries: []Entry{entry("https://a", "Edited")}}); err != nil {
 		t.Fatal(err)
 	}

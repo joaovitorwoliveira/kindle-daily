@@ -6,7 +6,6 @@ import (
 	"strings"
 )
 
-// normalizeURL returns the key that identifies a story across sources.
 func normalizeURL(raw string) (string, error) {
 	u, err := url.Parse(raw)
 	if err != nil {

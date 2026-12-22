@@ -58,7 +58,8 @@ func TestSharedStoryIsStoredOnceAndPreviewedOffline(t *testing.T) {
 	first := mustRun(t, "preview", db, sources)
 	assertContains(t, first, "3 stories", "2. Shared\n   A | ", "   B | ")
 
-	time.Sleep(2 * time.Millisecond) // runs are identified by their start in milliseconds
+	const untilNextRunID = 2 * time.Millisecond
+	time.Sleep(untilNextRunID)
 	again := mustRun(t, "collect", db, sources)
 	assertContains(t, again, "A: 0 new, 2 repeated", "B: 0 new, 2 repeated")
 

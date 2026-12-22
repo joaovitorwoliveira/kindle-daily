@@ -1,4 +1,3 @@
-// Package feed downloads and parses the news feeds.
 package feed
 
 import (
@@ -20,12 +19,11 @@ var Sources = []Source{
 	{Name: "Meta Engineering", URL: "https://engineering.fb.com/feed/"},
 }
 
-// Item is one feed entry exactly as the source published it.
 type Item struct {
 	Title       string
 	URL         string
 	Text        string
-	PublishedAt time.Time // zero when the feed gives no usable date
+	PublishedAt time.Time
 }
 
 type TextKind string
@@ -40,7 +38,6 @@ const fullTextWords = 100
 
 var markup = regexp.MustCompile(`(?s)<!--.*?-->|<(?:"[^"]*"|'[^']*'|[^"'>])*>`)
 
-// TextKind labels how much readable text the feed provided, ignoring HTML.
 func (i Item) TextKind() TextKind {
 	plain := html.UnescapeString(markup.ReplaceAllString(i.Text, " "))
 	switch words := len(strings.Fields(plain)); {

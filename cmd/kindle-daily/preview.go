@@ -1,33 +1,41 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"html"
 	"io"
+	"os"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/joaovitorwoliveira/kindle-daily/internal/feed"
 	"github.com/joaovitorwoliveira/kindle-daily/internal/store"
 )
 
-func printFetches(out io.Writer, sources []feed.Source, fetches []store.Fetch) {
-	bySource := map[string]store.Fetch{}
-	for _, f := range fetches {
-		bySource[f.Source] = f
+func previewNews(ctx context.Context, path string, sources []feed.Source, window time.Duration, out io.Writer) error {
+	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("%w: run \"kindle-daily collect\" first", store.ErrNoRuns)
 	}
-	for _, source := range sources {
-		f, ok := bySource[source.Name]
-		switch {
-		case !ok:
-			fmt.Fprintf(out, "%s: not collected in this run\n", source.Name)
-		case f.Error != "":
-			fmt.Fprintf(out, "%s: FAILED: %s\n", source.Name, clean(f.Error))
-		default:
-			fmt.Fprintf(out, "%s: %d new, %d repeated, %d out of window, %d invalid\n",
-				source.Name, f.New, f.Repeated, f.OutOfWindow, f.Invalid)
-		}
+	db, err := store.OpenReadOnly(path)
+	if err != nil {
+		return err
 	}
+	defer db.Close()
+	runAt, fetches, err := db.LatestRun(ctx)
+	if err != nil {
+		return err
+	}
+	stories, err := db.StoriesSince(ctx, runAt.Add(-window))
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "Last collection: %s\n\n", runAt.Format("2006-01-02 15:04 UTC"))
+	printFetches(out, sources, fetches)
+	printStories(out, stories)
+	return nil
 }
 
 func printStories(out io.Writer, stories []store.Story) {
@@ -45,7 +53,6 @@ func printStories(out io.Writer, stories []store.Story) {
 	}
 }
 
-// clean makes feed text safe for a terminal: one line and no control characters.
 func clean(s string) string {
 	s = strings.Join(strings.Fields(html.UnescapeString(s)), " ")
 	return strings.Map(func(r rune) rune {
