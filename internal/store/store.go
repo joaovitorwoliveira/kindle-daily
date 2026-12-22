@@ -64,6 +64,7 @@ type Occurrence struct {
 	Source      string
 	Title       string
 	URL         string
+	Text        string
 	TextKind    feed.TextKind
 	PublishedAt time.Time
 }
@@ -187,7 +188,7 @@ func (s *Store) StoriesSince(ctx context.Context, cutoff time.Time) ([]Story, er
 			SELECT item_id, MAX(COALESCE(published_at, collected_at)) AS latest
 			FROM occurrences GROUP BY item_id
 		)
-		SELECT o.item_id, o.source, o.title, o.url, o.text_kind, COALESCE(o.published_at, ''),
+		SELECT o.item_id, o.source, o.title, o.url, o.text, o.text_kind, COALESCE(o.published_at, ''),
 			COALESCE(a.status, ''), COALESCE(a.words, 0), COALESCE(a.error, '')
 		FROM occurrences o JOIN recent r USING (item_id) LEFT JOIN articles a USING (item_id)
 		WHERE r.latest >= ?
@@ -203,7 +204,7 @@ func (s *Store) StoriesSince(ctx context.Context, cutoff time.Time) ([]Story, er
 		var o Occurrence
 		var a ArticleSummary
 		var published string
-		if err := rows.Scan(&id, &o.Source, &o.Title, &o.URL, &o.TextKind, &published, &a.Status, &a.Words, &a.Error); err != nil {
+		if err := rows.Scan(&id, &o.Source, &o.Title, &o.URL, &o.Text, &o.TextKind, &published, &a.Status, &a.Words, &a.Error); err != nil {
 			return nil, err
 		}
 		if published != "" {
