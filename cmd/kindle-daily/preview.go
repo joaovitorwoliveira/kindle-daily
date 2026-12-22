@@ -19,7 +19,10 @@ func previewNews(ctx context.Context, path string, sources []feed.Source, window
 	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("%w: run \"kindle-daily collect\" first", store.ErrNoRuns)
 	}
-	db, err := store.OpenReadOnly(path)
+	db, err := store.OpenReadOnly(ctx, path)
+	if errors.Is(err, store.ErrOldDatabase) {
+		return fmt.Errorf("%w: run \"kindle-daily collect\" to update it", err)
+	}
 	if err != nil {
 		return err
 	}
@@ -48,8 +51,21 @@ func printStories(out io.Writer, stories []store.Story) {
 			if !o.PublishedAt.IsZero() {
 				date = o.PublishedAt.Format("2006-01-02")
 			}
-			fmt.Fprintf(out, "   %s | %s | %s\n   %s\n", o.Source, date, o.TextKind, clean(o.URL))
+			fmt.Fprintf(out, "   %s | %s | %s%s\n   %s\n", o.Source, date, o.TextKind, describeArticle(story.Article), clean(o.URL))
 		}
+	}
+}
+
+func describeArticle(a store.ArticleSummary) string {
+	switch a.Status {
+	case store.ArticleSaved:
+		return fmt.Sprintf(" | article: %d words", a.Words)
+	case store.ArticleTooShort:
+		return " | article: too short"
+	case store.ArticleFailed:
+		return " | article: FAILED: " + clean(a.Error)
+	default:
+		return ""
 	}
 }
 

@@ -19,7 +19,10 @@ var schema string
 
 const timeFormat = "2006-01-02T15:04:05.000Z"
 
-var ErrNoRuns = errors.New("nothing collected yet")
+var (
+	ErrNoRuns      = errors.New("nothing collected yet")
+	ErrOldDatabase = errors.New("the database is from an earlier version")
+)
 
 type Store struct{ db *sql.DB }
 
@@ -48,6 +51,13 @@ type Fetch struct {
 
 type Story struct {
 	Occurrences []Occurrence
+	Article     ArticleSummary
+}
+
+type ArticleSummary struct {
+	Status ArticleStatus
+	Words  int
+	Error  string
 }
 
 type Occurrence struct {
@@ -70,10 +80,19 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	return &Store{db}, nil
 }
 
-func OpenReadOnly(path string) (*Store, error) {
+func OpenReadOnly(ctx context.Context, path string) (*Store, error) {
 	db, err := open(path, "ro")
 	if err != nil {
 		return nil, err
+	}
+	var current bool
+	err = db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM sqlite_schema WHERE name = 'articles')`).Scan(&current)
+	if err == nil && !current {
+		err = ErrOldDatabase
+	}
+	if err != nil {
+		db.Close()
+		return nil, fmt.Errorf("open database %s: %w", path, err)
 	}
 	return &Store{db}, nil
 }
@@ -168,8 +187,9 @@ func (s *Store) StoriesSince(ctx context.Context, cutoff time.Time) ([]Story, er
 			SELECT item_id, MAX(COALESCE(published_at, collected_at)) AS latest
 			FROM occurrences GROUP BY item_id
 		)
-		SELECT o.item_id, o.source, o.title, o.url, o.text_kind, COALESCE(o.published_at, '')
-		FROM occurrences o JOIN recent r USING (item_id)
+		SELECT o.item_id, o.source, o.title, o.url, o.text_kind, COALESCE(o.published_at, ''),
+			COALESCE(a.status, ''), COALESCE(a.words, 0), COALESCE(a.error, '')
+		FROM occurrences o JOIN recent r USING (item_id) LEFT JOIN articles a USING (item_id)
 		WHERE r.latest >= ?
 		ORDER BY r.latest DESC, o.item_id, o.source`, formatTime(cutoff))
 	if err != nil {
@@ -181,8 +201,9 @@ func (s *Store) StoriesSince(ctx context.Context, cutoff time.Time) ([]Story, er
 	for rows.Next() {
 		var id int64
 		var o Occurrence
+		var a ArticleSummary
 		var published string
-		if err := rows.Scan(&id, &o.Source, &o.Title, &o.URL, &o.TextKind, &published); err != nil {
+		if err := rows.Scan(&id, &o.Source, &o.Title, &o.URL, &o.TextKind, &published, &a.Status, &a.Words, &a.Error); err != nil {
 			return nil, err
 		}
 		if published != "" {
@@ -191,7 +212,7 @@ func (s *Store) StoriesSince(ctx context.Context, cutoff time.Time) ([]Story, er
 			}
 		}
 		if len(stories) == 0 || id != current {
-			stories = append(stories, Story{})
+			stories = append(stories, Story{Article: a})
 			current = id
 		}
 		last := &stories[len(stories)-1]

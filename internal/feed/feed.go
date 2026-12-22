@@ -34,7 +34,7 @@ const (
 	TextFull     TextKind = "full"
 )
 
-const fullTextWords = 100
+const FullTextWords = 100
 
 var markup = regexp.MustCompile(`(?s)<!--.*?-->|<(?:"[^"]*"|'[^']*'|[^"'>])*>`)
 
@@ -43,7 +43,7 @@ func (i Item) TextKind() TextKind {
 	switch words := len(strings.Fields(plain)); {
 	case words == 0:
 		return TextEmpty
-	case words < fullTextWords:
+	case words < FullTextWords:
 		return TextHeadline
 	default:
 		return TextFull
