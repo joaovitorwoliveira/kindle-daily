@@ -29,6 +29,20 @@ func serveFeed(t *testing.T, items ...string) *httptest.Server {
 	return server
 }
 
+func serveArticles(t *testing.T) *httptest.Server {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/broken" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprintf(w, "<html><body><article><p>%s</p></article></body></html>", strings.Repeat("measured ", 120))
+	}))
+	t.Cleanup(server.Close)
+	return server
+}
+
 func mustRun(t *testing.T, command, db string, sources []feed.Source) string {
 	t.Helper()
 	var out strings.Builder
@@ -49,22 +63,24 @@ func assertContains(t *testing.T, output string, wants ...string) {
 
 func TestSharedStoryIsStoredOnceAndPreviewedOffline(t *testing.T) {
 	const day = 24 * time.Hour
-	a := serveFeed(t, rssItem("Only A", "https://news.example/a", day), rssItem("Shared", "https://news.example/shared", 2*day))
-	b := serveFeed(t, rssItem("Only B", "https://news.example/b", 3*day), rssItem("Shared", "https://news.example/shared/?utm_source=b#top", 2*day))
+	pages := serveArticles(t)
+	a := serveFeed(t, rssItem("Only A", pages.URL+"/a", day), rssItem("Shared", pages.URL+"/shared", 2*day))
+	b := serveFeed(t, rssItem("Only B", pages.URL+"/b", 3*day), rssItem("Shared", pages.URL+"/shared/?utm_source=b#top", 2*day))
 	sources := []feed.Source{{Name: "A", URL: a.URL}, {Name: "B", URL: b.URL}}
 	db := filepath.Join(t.TempDir(), "news 100%?.db")
 
 	mustRun(t, "collect", db, sources)
 	first := mustRun(t, "preview", db, sources)
-	assertContains(t, first, "3 stories", "2. Shared\n   A | ", "   B | ")
+	assertContains(t, first, "3 stories", "2. Shared\n   A | ", "   B | ", "| headline | article: 120 words")
 
 	const untilNextRunID = 2 * time.Millisecond
 	time.Sleep(untilNextRunID)
 	again := mustRun(t, "collect", db, sources)
-	assertContains(t, again, "A: 0 new, 2 repeated", "B: 0 new, 2 repeated")
+	assertContains(t, again, "A: 0 new, 2 repeated", "B: 0 new, 2 repeated", "Articles: 0 saved, 0 too short, 0 failed")
 
 	a.Close()
 	b.Close()
+	pages.Close()
 	offline := mustRun(t, "preview", db, sources)
 	_, firstStories, _ := strings.Cut(first, "3 stories")
 	_, offlineStories, found := strings.Cut(offline, "3 stories")
@@ -74,7 +90,8 @@ func TestSharedStoryIsStoredOnceAndPreviewedOffline(t *testing.T) {
 }
 
 func TestFailedSourceIsReportedAndOthersAreShown(t *testing.T) {
-	good := serveFeed(t, rssItem("Good news", "https://news.example/good", time.Hour))
+	pages := serveArticles(t)
+	good := serveFeed(t, rssItem("Good news", pages.URL+"/good", time.Hour))
 	bad := httptest.NewServer(http.NotFoundHandler())
 	t.Cleanup(bad.Close)
 	sources := []feed.Source{{Name: "Good", URL: good.URL}, {Name: "Bad", URL: bad.URL}}
@@ -91,10 +108,11 @@ func TestFailedSourceIsReportedAndOthersAreShown(t *testing.T) {
 
 func TestWindowCountsOldStoriesAndMarksUndatedOnes(t *testing.T) {
 	const day = 24 * time.Hour
+	pages := serveArticles(t)
 	server := serveFeed(t,
-		rssItem("Old", "https://news.example/old", 8*day),
-		rssItem("Recent", "https://news.example/recent", 2*day),
-		`<item><title>Undated</title><link>https://news.example/undated</link></item>`,
+		rssItem("Old", pages.URL+"/old", 8*day),
+		rssItem("Recent", pages.URL+"/recent", 2*day),
+		`<item><title>Undated</title><link>`+pages.URL+`/undated</link></item>`,
 		`<item><title>No link</title></item>`)
 	sources := []feed.Source{{Name: "A", URL: server.URL}}
 	db := filepath.Join(t.TempDir(), "news.db")
@@ -105,6 +123,16 @@ func TestWindowCountsOldStoriesAndMarksUndatedOnes(t *testing.T) {
 	if strings.Contains(preview, "Old") {
 		t.Errorf("old story in preview:\n%s", preview)
 	}
+}
+
+func TestFailedArticleKeepsStoryAndDoesNotFailCollect(t *testing.T) {
+	pages := serveArticles(t)
+	source := serveFeed(t, rssItem("Works", pages.URL+"/works", time.Hour), rssItem("Broken", pages.URL+"/broken", 2*time.Hour))
+	sources := []feed.Source{{Name: "A", URL: source.URL}}
+	db := filepath.Join(t.TempDir(), "news.db")
+
+	assertContains(t, mustRun(t, "collect", db, sources), "Articles: 1 saved, 0 too short, 1 failed")
+	assertContains(t, mustRun(t, "preview", db, sources), "1. Works", "article: 120 words", "2. Broken", "article: FAILED: unexpected HTTP status 404")
 }
 
 func TestPreviewBeforeFirstCollection(t *testing.T) {

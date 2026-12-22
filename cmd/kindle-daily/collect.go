@@ -7,6 +7,7 @@ import (
 	"io"
 	"time"
 
+	"github.com/joaovitorwoliveira/kindle-daily/internal/article"
 	"github.com/joaovitorwoliveira/kindle-daily/internal/collect"
 	"github.com/joaovitorwoliveira/kindle-daily/internal/feed"
 	"github.com/joaovitorwoliveira/kindle-daily/internal/store"
@@ -22,12 +23,21 @@ func collectNews(ctx context.Context, path string, sources []feed.Source, window
 	if ctx.Err() != nil {
 		return runErr
 	}
-	_, fetches, err := db.LatestRun(ctx)
+	runAt, fetches, err := db.LatestRun(ctx)
 	if err != nil {
 		return errors.Join(runErr, err)
 	}
 	printFetches(out, sources, fetches)
-	return runErr
+	if runErr != nil {
+		return runErr
+	}
+	articles, err := collect.Articles(ctx, db, article.Fetch, runAt.Add(-window))
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "\nArticles: %d saved, %d too short, %d failed\n",
+		articles[store.ArticleSaved], articles[store.ArticleTooShort], articles[store.ArticleFailed])
+	return nil
 }
 
 func printFetches(out io.Writer, sources []feed.Source, fetches []store.Fetch) {

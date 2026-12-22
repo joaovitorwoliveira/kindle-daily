@@ -2,7 +2,7 @@
 
 A daily AI and engineering newspaper for Kindle, built in Go.
 
-This first stage collects news from four feeds, stores it in SQLite, and prints a preview that works offline. AI summaries, EPUB files, and delivery to the Kindle come later.
+It collects news from four feeds, fetches the full articles, stores everything in SQLite, and prints a preview that works offline. AI summaries, EPUB files, and delivery to the Kindle come later.
 
 ## Run it
 
@@ -13,12 +13,12 @@ go run ./cmd/kindle-daily collect
 go run ./cmd/kindle-daily preview
 ```
 
-- `collect` downloads the feeds and saves stories from the last 7 days. If you run it again, it adds only what is new.
+- `collect` downloads the feeds and saves stories from the last 7 days. When a feed has only a summary, it also fetches the original page and saves the article. If you run it again, it adds only what is new.
 - `preview` reads the database and never uses the network.
 - `-days N` changes the window of either command.
 - `KINDLE_DAILY_DB` sets the database path. The default is `kindle-daily.db` in the current directory.
 
-`collect` exits with an error only when every source fails or the database cannot be written.
+`collect` exits with an error only when every source fails or the database cannot be written. A page that fails is reported and tried again in the next collections, up to 3 times in total.
 
 ## Sources
 
@@ -29,11 +29,13 @@ OpenAI News, the Google AI blog, the GitHub blog, and Engineering at Meta. The l
 | Package | Responsibility |
 | --- | --- |
 | `cmd/kindle-daily` | Reads the command and prints the results |
+| `internal/article` | Extracts the article from a page with [go-readability](https://codeberg.org/readeck/go-readability) |
 | `internal/collect` | Runs up to 3 downloads at once and finds repeated links |
-| `internal/feed` | Downloads and parses RSS |
+| `internal/download` | Downloads a page or feed, up to 10 MB |
+| `internal/feed` | Reads RSS |
 | `internal/store` | Saves and queries SQLite |
 
-A story is one row in `items`, identified by its normalized link. Each source that carried it is a row in `occurrences`, with the original title, link, and text. The outcome of each download is a row in `fetches`.
+A story is one row in `items`, identified by its normalized link. Each source that carried it is a row in `occurrences`, with the original title, link, and text. The outcome of each feed download is a row in `fetches`. Each fetched page is a row in `articles`, with the clean HTML of the article, or the reason it is missing.
 
 Each story has a label for the text its feed provides: `empty`, `headline` (1 to 99 words), or `full` (100 words or more).
 
@@ -44,4 +46,4 @@ go vet ./...
 go test -race ./...
 ```
 
-The tests use invented feeds and need no internet access. The race detector needs a C compiler.
+The tests use invented feeds and pages and need no internet access. The race detector needs a C compiler.

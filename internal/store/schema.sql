@@ -28,3 +28,15 @@ CREATE TABLE IF NOT EXISTS fetches (
     invalid       INTEGER NOT NULL,
     UNIQUE (run_at, source)
 );
+
+CREATE TABLE IF NOT EXISTS articles (
+    item_id    INTEGER PRIMARY KEY REFERENCES items (id),
+    status     TEXT NOT NULL CHECK (status IN ('saved', 'too_short', 'failed')),
+    html       TEXT,
+    words      INTEGER NOT NULL,
+    error      TEXT,
+    attempts   INTEGER NOT NULL,
+    fetched_at TEXT NOT NULL,
+    CHECK ((status = 'saved') = (html IS NOT NULL)),
+    CHECK ((status = 'failed') = (error IS NOT NULL))
+);
