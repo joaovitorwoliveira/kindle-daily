@@ -6,17 +6,36 @@ It collects news from four feeds, fetches the full articles, stores everything i
 
 ## Run it
 
-You need Go 1.27.5 or later.
+You need Git and Docker with Compose. You do not need Go.
+
+```sh
+git clone https://github.com/joaovitorwoliveira/kindle-daily.git
+cd kindle-daily
+docker compose run --rm kindle-daily collect
+docker compose run --rm kindle-daily preview
+```
+
+The first command builds the image, so it takes longer. After you update or change the code, run `docker compose build`.
+
+The database is in a Docker volume, so it stays when a container is removed. `docker compose down --volumes` deletes it.
+
+### Run it with Go
+
+With Go 1.27.5 or later, you can run it without Docker:
 
 ```sh
 go run ./cmd/kindle-daily collect
 go run ./cmd/kindle-daily preview
 ```
 
+This uses its own database, separate from the one in Docker.
+
+### Commands
+
 - `collect` downloads the feeds and saves stories from the last 7 days. When a feed has only a summary, it also fetches the original page and saves the article. If you run it again, it adds only what is new.
 - `preview` reads the database and never uses the network.
 - `-days N` changes the window of either command.
-- `KINDLE_DAILY_DB` sets the database path. The default is `kindle-daily.db` in the current directory.
+- `KINDLE_DAILY_DB` sets the database path. The default is `kindle-daily.db` in the current directory. The Docker image already sets it to a file in the volume.
 
 `collect` exits with an error only when every source fails or the database cannot be written. A page that fails is reported and tried again in the next collections, up to 3 times in total.
 

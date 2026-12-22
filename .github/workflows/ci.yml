@@ -24,3 +24,24 @@ jobs:
       - run: go vet ./...
       - run: go test -race ./...
       - run: go build ./...
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: docker compose build
+      - name: Check that the database survives between containers, without internet
+        run: |
+          echo 'services: {kindle-daily: {network_mode: none}}' > "$RUNNER_TEMP/offline.yaml"
+          offline() {
+            docker compose -f compose.yaml -f "$RUNNER_TEMP/offline.yaml" run --rm kindle-daily "$@"
+          }
+          if offline collect; then
+            echo "collect must fail without internet"
+            exit 1
+          fi
+          offline preview | tee "$RUNNER_TEMP/preview.txt"
+          grep -q "Last collection:" "$RUNNER_TEMP/preview.txt"
