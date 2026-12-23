@@ -45,24 +45,24 @@ Your goal is a newspaper about what this person likes, running every morning on 
 - What do you want to read about? What is interesting only when it is big news? What do you never want to see?
 - Which sites or blogs do you already like?
 - What is the name of the newspaper? How many minutes do you want to read each day?
-- Do you have a paid Google AI plan, a paid Claude plan, or both? One is enough.
+- Which AI plans do you pay for: Google AI, Claude, or both? One is enough. If both, which one should do the work, and which one should be the reserve?
 - Where will it run? The computer must be on at the time of the edition.
 - What time do you want to read it, and in which time zone?
 
 **2. Clone and check**
 
-Check that Git and Docker with Compose work on the computer that will run it. Then clone the repository and run `docker compose build`.
+Check that Git and Docker with Compose work on the computer that will run it. Then clone the repository. Do not build yet: the image downloads only the AI programs listed in `config/newspaper.toml`.
 
 **3. Write the two files**
 
-- `config/newspaper.toml`: set the name and the sources. Find the RSS or Atom feed of each site and suggest others that match the answers. About 230 words take one minute to read, so choose `max_stories`, `lead_words`, and `story_words` to fit the reading time.
+- `config/newspaper.toml`: set the name, the `[[ai]]` list, and the sources. List only the plans the person has, with the main one first. Find the RSS or Atom feed of each site and suggest others that match the answers. About 230 words take one minute to read, so choose `max_stories`, `lead_words`, and `story_words` to fit the reading time.
 - `config/profile.md`: copy `config/profile.example.md` and rewrite it with the answers. Show it to the person.
 
-Run `docker compose run --rm kindle-daily collect`. Replace any source that fails, then run it again.
+Run `docker compose build`, then `docker compose run --rm kindle-daily collect`. Replace any source that fails, then run it again.
 
 **4. Set up the AI**
 
-Follow [Set up the AI](#set-up-the-ai). The person runs the sign-in commands in their own terminal, because they are interactive. For Antigravity, this shows if it worked:
+Follow [Set up the AI](#set-up-the-ai), only for the AIs in the list. The person runs the sign-in commands in their own terminal, because they are interactive. For Antigravity, this shows if it worked:
 
 ```sh
 docker compose run --rm --entrypoint agy kindle-daily login --status
@@ -111,7 +111,7 @@ Two files in the `config` folder define your newspaper:
 
 | File | What it sets |
 | --- | --- |
-| `newspaper.toml` | The name, the number of stories, the length of the summaries, and the sources |
+| `newspaper.toml` | The name, the number of stories, the length of the summaries, your AI plans, and the sources |
 | `profile.md` | What you like to read, in your own words. The AI chooses the stories and names the sections from it |
 
 This `newspaper.toml` makes a fashion newspaper:
@@ -122,6 +122,9 @@ max_stories = 3
 lead_words = 300
 story_words = 200
 
+[[ai]]
+use = "claude"
+
 [[sources]]
 name = "Fashionista"
 feed = "https://fashionista.com/.rss/excerpt/"
@@ -131,39 +134,63 @@ name = "WWD"
 feed = "https://wwd.com/feed/"
 ```
 
+- `[[ai]]` says which AI plan to use. See [Set up the AI](#set-up-the-ai).
 - Each source needs an RSS or Atom feed. To find one, search the web for the name of the site and "RSS".
 - `lead_words` is for the first story and `story_words` is for the others. Short articles get shorter summaries.
 - `max_stories`, `lead_words`, and `story_words` are optional. The defaults are 4, 650, and 450.
 - The name can have up to 40 characters, in the Latin or Cyrillic alphabet. The program draws it on the cover.
 - A mistake in the file, such as a misspelled setting, stops the program with a message that says what to fix.
 
-Run `collect` to test your sources: it shows a result for each one. If the daily job is already running, restart it with `docker compose restart` after you change `newspaper.toml`.
+Run `collect` to test your sources: it shows a result for each one. If the daily job is already running, run `docker compose restart` after you change `newspaper.toml`. If you changed the `[[ai]]` list, run `docker compose up -d --build` instead.
 
 Passwords and email addresses never go in these files. They go in `.env`, as explained below.
 
 ### Set up the AI
 
-`curate` uses your own subscription through the official command-line programs, so it needs no API key. It asks Gemini Neon through [Antigravity](https://antigravity.google/docs) first, which needs a paid Google AI plan. If that fails, it asks Claude Sonnet through [Claude Code](https://code.claude.com/docs), which needs a paid Claude plan. One of the two is enough.
+`curate` uses the AI plan you already pay for, through its official command-line program, so it needs no API key. One plan is enough:
 
-1. Create your reader profile and edit it. Git ignores this file.
+| `use` | Program | Plan | Default model |
+| --- | --- | --- | --- |
+| `antigravity` | [Antigravity](https://antigravity.google/docs) | Paid Google AI plan | `gemini-4-neon-medium` |
+| `claude` | [Claude Code](https://code.claude.com/docs) | Paid Claude plan | `claude-sonnet-5-6` |
+
+1. List your plans in `config/newspaper.toml`. The first one does the work. The next ones are the reserve: they enter only if it fails. With one plan, keep only one `[[ai]]`.
+
+   ```toml
+   [[ai]]
+   use = "antigravity"
+
+   [[ai]]
+   use = "claude"
+   ```
+
+   To use another model, add a line such as `model = "claude-sonnet-5-6"` below `use`.
+
+2. Build the image. It downloads only the programs in your list, so do this again when you add or remove an AI.
+
+   ```sh
+   docker compose build
+   ```
+
+3. Create your reader profile and edit it. Git ignores this file.
 
    ```sh
    cp config/profile.example.md config/profile.md
    ```
 
-2. Sign in to Antigravity. The login stays in a Docker volume.
+4. If you use Antigravity, sign in. The login stays in a Docker volume.
 
    ```sh
    docker compose run --rm --entrypoint agy kindle-daily login --no-browser
    ```
 
-3. Create a token for Claude Code. Save it in a file named `.env` as `CLAUDE_CODE_OAUTH_TOKEN=your-token`. Git ignores this file too.
+5. If you use Claude, create a token. Save it in a file named `.env` as `CLAUDE_CODE_OAUTH_TOKEN=your-token`. Git ignores this file too.
 
    ```sh
    docker compose run --rm --entrypoint claude kindle-daily setup-token
    ```
 
-4. Choose and summarize the news of the day, then create the edition.
+6. Choose and summarize the news of the day, then create the edition.
 
    ```sh
    docker compose run --rm kindle-daily curate
@@ -172,7 +199,7 @@ Passwords and email addresses never go in these files. They go in `.env`, as exp
 
 The edition appears in the `editions` folder. You can send it to your Kindle with [Send to Kindle](https://www.amazon.com/sendtokindle).
 
-The article texts and your profile are sent to Google or Anthropic. Check the privacy settings of your account and the terms of each program. Each run counts toward the limits of your plan. The program does not pass paid API keys to them and turns off the use of Google AI credits.
+The article texts and your profile are sent to the company of each AI in your list that is asked: Google or Anthropic. Check the privacy settings of your account and the terms of each program. Each run counts toward the limits of your plan. The program does not pass paid API keys to the AI programs and turns off the use of Google AI credits.
 
 ### Set up the email
 
@@ -237,7 +264,7 @@ go run ./cmd/kindle-daily curate
 go run ./cmd/kindle-daily epub
 ```
 
-This uses its own database, separate from the one in Docker. For `curate`, install `agy` or `claude` and sign in on your computer. Only Docker Compose reads the `.env` file, so for `send` set the variables in your shell.
+This uses its own database, separate from the one in Docker. For `curate`, install the programs of the AIs in your list (`agy` for Antigravity, `claude` for Claude) and sign in on your computer. Only Docker Compose reads the `.env` file, so for `send` set the variables in your shell.
 
 ### Commands
 
@@ -248,6 +275,7 @@ The usual order is `collect`, `curate`, `epub`, and `send`. `daily` does all of 
 
 - `collect` downloads the feeds and saves stories from the last 7 days. When a feed has only a summary, it also fetches the original page and saves the article. If you run it again, it adds only what is new.
 - `curate` scores the stories from the day before the last collection, keeps up to `max_stories` with a score of 7 or more, and summarizes them. It shows the reason for every choice. If you run it again, it reuses what is ready and retries only what failed. A change in your profile applies only to stories without a score.
+- `ai` lists the AIs in your settings. The Docker build uses it to know what to download.
 - `preview` reads the database and never uses the network.
 - `epub` creates a file such as `the-morning-news-2026-12-23.epub`, named after your newspaper, with the stories that `curate` chose for the last collection, best first. It never uses the network or the AI. If no story was chosen, it creates no file. If you run it again, it replaces the file with the same date.
 - `send` emails the edition from the last collection. It does not need `epub` first. Each edition goes only once to the Kindle and once to your email, and a new run retries only what failed. `send -again` sends both again.
@@ -258,7 +286,6 @@ The usual order is `collect`, `curate`, `epub`, and `send`. `daily` does all of 
 - `KINDLE_DAILY_EDITIONS` sets the folder for the EPUB files. The default is `editions`.
 - `KINDLE_DAILY_CONFIG` sets the path of the newspaper settings. The default is `config/newspaper.toml`.
 - `KINDLE_DAILY_PROFILE` sets the path of the reader profile. The default is `config/profile.md`.
-- `KINDLE_DAILY_GEMINI_MODEL` and `KINDLE_DAILY_CLAUDE_MODEL` change the models. The defaults are `gemini-4-neon-medium` and `claude-sonnet-5-6`.
 
 `collect` exits with an error only when every source fails or the database cannot be written. A page that fails is reported and tried again in the next collections, up to 3 times in total.
 
@@ -286,7 +313,7 @@ To change only the name, edit `newspaper.toml`. Other changes need a new build: 
 | Package | Responsibility |
 | --- | --- |
 | `cmd/kindle-daily` | Reads the command and prints the results |
-| `internal/ai` | Asks Antigravity, then Claude Code if it fails |
+| `internal/ai` | Asks the AIs in your list, in order, until one answers |
 | `internal/article` | Extracts the article from a page with [go-readability](https://codeberg.org/readeck/go-readability) |
 | `internal/collect` | Runs up to 3 downloads at once and finds repeated links |
 | `internal/config` | Reads and checks `newspaper.toml` |
