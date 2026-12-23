@@ -9,18 +9,20 @@ import (
 
 	"github.com/joaovitorwoliveira/kindle-daily/internal/ai"
 	"github.com/joaovitorwoliveira/kindle-daily/internal/feed"
+	"github.com/joaovitorwoliveira/kindle-daily/internal/schedule"
 )
 
-const usage = "usage: kindle-daily <collect|curate|preview> [-days N] | kindle-daily epub | kindle-daily send [-again]"
+const usage = "usage: kindle-daily <collect|curate|preview> [-days N] | kindle-daily epub | kindle-daily send [-again] | kindle-daily daily [-at HH:MM]"
 
 type settings struct {
 	db       string
 	editions string
 	profile  string
 	mail     mailSettings
+	retry    schedule.Retry
 }
 
-func run(ctx context.Context, args []string, settings settings, sources []feed.Source, model ai.Model, out io.Writer) error {
+func run(ctx context.Context, args []string, settings settings, sources []feed.Source, newModel func() ai.Model, out io.Writer) error {
 	if len(args) == 0 {
 		return errors.New(usage)
 	}
@@ -31,14 +33,18 @@ func run(ctx context.Context, args []string, settings settings, sources []feed.S
 		return sendEdition(ctx, settings, false, out)
 	case args[0] == "send" && len(args) == 2 && args[1] == "-again":
 		return sendEdition(ctx, settings, true, out)
+	case args[0] == "daily" && len(args) == 1:
+		return publishToday(ctx, settings, sources, newModel, out)
+	case args[0] == "daily" && len(args) == 3 && args[1] == "-at":
+		return publishEveryDay(ctx, args[2], settings, sources, newModel, out)
 	}
-	defaultDays := 7
+	defaultWindow := collectWindow
 	if args[0] == "curate" {
-		defaultDays = 1
+		defaultWindow = curateWindow
 	}
 	flags := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
-	days := flags.Int("days", defaultDays, "")
+	days := flags.Int("days", int(defaultWindow/(24*time.Hour)), "")
 	if err := flags.Parse(args[1:]); err != nil || flags.NArg() > 0 || *days < 1 {
 		return errors.New(usage)
 	}
@@ -48,7 +54,7 @@ func run(ctx context.Context, args []string, settings settings, sources []feed.S
 	case "collect":
 		return collectNews(ctx, settings.db, sources, window, out)
 	case "curate":
-		return curateNews(ctx, settings, model, window, out)
+		return curateNews(ctx, settings, newModel(), window, out)
 	case "preview":
 		return previewNews(ctx, settings.db, sources, window, out)
 	default:

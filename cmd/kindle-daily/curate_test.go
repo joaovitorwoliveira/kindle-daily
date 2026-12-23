@@ -13,6 +13,8 @@ import (
 	"github.com/joaovitorwoliveira/kindle-daily/internal/store"
 )
 
+func noModel() ai.Model { return nil }
+
 func curateSettings(t *testing.T) settings {
 	t.Helper()
 	settings := testSettings(filepath.Join(t.TempDir(), "news.db"))
@@ -24,7 +26,7 @@ func curateSettings(t *testing.T) settings {
 }
 
 func TestCurateExplainsAMissingProfile(t *testing.T) {
-	err := run(t.Context(), []string{"curate"}, testSettings("unused.db"), nil, nil, &strings.Builder{})
+	err := run(t.Context(), []string{"curate"}, testSettings("unused.db"), nil, noModel, &strings.Builder{})
 	if err == nil || !strings.Contains(err.Error(), "config/profile.example.md") {
 		t.Errorf("got %v", err)
 	}
@@ -32,7 +34,7 @@ func TestCurateExplainsAMissingProfile(t *testing.T) {
 
 func TestCurateNeedsACollection(t *testing.T) {
 	settings := curateSettings(t)
-	err := run(t.Context(), []string{"curate"}, settings, nil, nil, &strings.Builder{})
+	err := run(t.Context(), []string{"curate"}, settings, nil, noModel, &strings.Builder{})
 	if !errors.Is(err, store.ErrNoRuns) {
 		t.Errorf("got %v, want ErrNoRuns", err)
 	}
@@ -47,8 +49,10 @@ func TestCurateExplainsThatNoProgramIsInstalled(t *testing.T) {
 	source := serveFeed(t, rssItem("Story", site.URL+"/story", time.Hour))
 	mustRun(t, "collect", settings.db, []feed.Source{{Name: "Blog", URL: source.URL}})
 	t.Setenv("PATH", t.TempDir())
-	model := ai.NewFallback(ai.Antigravity{Model: "neon"}, ai.Claude{Model: "sonnet"})
-	err := run(t.Context(), []string{"curate"}, settings, nil, model, &strings.Builder{})
+	newModel := func() ai.Model {
+		return ai.NewFallback(ai.Antigravity{Model: "neon"}, ai.Claude{Model: "sonnet"})
+	}
+	err := run(t.Context(), []string{"curate"}, settings, nil, newModel, &strings.Builder{})
 	if err == nil {
 		t.Fatal("curate succeeded without AI")
 	}

@@ -2,7 +2,11 @@ services:
   kindle-daily:
     build: .
     user: "0:0"
+    init: true
+    restart: unless-stopped
+    command: ["daily", "-at", "${KINDLE_DAILY_TIME:-06:45}"]
     environment:
+      - TZ
       - CLAUDE_CODE_OAUTH_TOKEN
       - KINDLE_DAILY_SMTP_SERVER
       - KINDLE_DAILY_SMTP_ADDRESS
