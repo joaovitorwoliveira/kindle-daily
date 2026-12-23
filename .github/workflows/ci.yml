@@ -55,3 +55,11 @@ jobs:
           docker compose run --rm --entrypoint claude kindle-daily --version
           offline preview | tee "$RUNNER_TEMP/preview.txt"
           grep -q "Last collection:" "$RUNNER_TEMP/preview.txt"
+      - name: Check that the image has only the chosen AI
+        run: |
+          sed -i '/^use = "antigravity"$/d' config/newspaper.toml
+          sed -i '0,/^\[\[ai\]\]$/{/^\[\[ai\]\]$/d}' config/newspaper.toml
+          docker compose build
+          test "$(docker compose run --rm kindle-daily ai)" = "claude"
+          docker compose run --rm --entrypoint claude kindle-daily --version
+          docker compose run --rm --entrypoint sh kindle-daily -c '! command -v agy'
