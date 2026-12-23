@@ -18,6 +18,13 @@ func main() {
 		db:       envOr("KINDLE_DAILY_DB", "kindle-daily.db"),
 		editions: envOr("KINDLE_DAILY_EDITIONS", "editions"),
 		profile:  envOr("KINDLE_DAILY_PROFILE", "config/profile.md"),
+		mail: mailSettings{
+			server:   envOr("KINDLE_DAILY_SMTP_SERVER", "smtp.gmail.com:587"),
+			address:  os.Getenv("KINDLE_DAILY_SMTP_ADDRESS"),
+			password: os.Getenv("KINDLE_DAILY_SMTP_PASSWORD"),
+			kindle:   os.Getenv("KINDLE_DAILY_KINDLE_ADDRESS"),
+			reader:   envOr("KINDLE_DAILY_READER_ADDRESS", os.Getenv("KINDLE_DAILY_SMTP_ADDRESS")),
+		},
 	}
 	model := ai.NewFallback(
 		ai.Antigravity{Model: envOr("KINDLE_DAILY_GEMINI_MODEL", "gemini-4-neon-medium")},
