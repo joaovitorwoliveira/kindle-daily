@@ -2,7 +2,7 @@
 
 A daily AI and engineering newspaper for Kindle, built in Go.
 
-It collects news from five feeds, fetches the full articles, and stores everything in SQLite. An AI model reads them with your profile in mind, chooses up to 4 stories a day, and summarizes them. The result is *The Morning News*: an EPUB with a cover for each day of the week, a front page, and one summary per story. It can email the edition to your Kindle, and the original links to you.
+It collects news from five feeds, fetches the full articles, and stores everything in SQLite. An AI model reads them with your profile in mind, chooses up to 4 stories a day, and summarizes them. The result is *The Morning News*: an EPUB with a cover for each day of the week, a front page, and one summary per story. It can email the edition to your Kindle, and the original links to you. It can do all of this by itself every morning.
 
 ![The cover, the front page, and a story](docs/preview.png)
 
@@ -82,6 +82,31 @@ The article texts and your profile are sent to Google or Anthropic. Check the pr
 
 "Sent" means that your email provider accepted the message. If the edition does not reach the Kindle, look for an email from Amazon, which may ask you to confirm the sender.
 
+### Get it every morning
+
+Set up the AI and the email first. The computer must be on at that time, so a small server is a good place for it.
+
+1. Add your [time zone](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones) and the start time to the `.env` file. Start about 15 minutes before you want to read. Without these lines, it starts at 06:45 UTC.
+
+   ```sh
+   TZ=America/Sao_Paulo
+   KINDLE_DAILY_TIME=06:45
+   ```
+
+2. Try the whole process once. This sends a real edition.
+
+   ```sh
+   docker compose run --rm kindle-daily daily
+   ```
+
+3. Start the daily job. It also starts again when Docker starts.
+
+   ```sh
+   docker compose up -d
+   ```
+
+`docker compose logs` shows the time of the next edition and the result of the last ones. `docker compose down` stops the job and keeps your data. After you change `.env` or update the code, run `docker compose up -d --build`.
+
 ### Run it with Go
 
 With Go 1.27.5 or later, you can run it without Docker:
@@ -101,6 +126,8 @@ This uses its own database, separate from the one in Docker. For `curate`, insta
 - `preview` reads the database and never uses the network.
 - `epub` creates `the-morning-news-YYYY-MM-DD.epub` with the stories that `curate` chose for the last collection, best first. It never uses the network or the AI. If no story was chosen, it creates no file. If you run it again, it replaces the file with the same date.
 - `send` emails the edition from the last collection. It does not need `epub` first. Each edition goes only once to the Kindle and once to your email, and a new run retries only what failed. `send -again` sends both again.
+- `daily` runs `collect`, `curate`, and `send`. It tries each step up to 3 times, 5 minutes apart. If some summaries still fail, it sends the stories that are ready.
+- `daily -at HH:MM` keeps running and does this every day at that time. It does not make up for a day when it was off at that time.
 - `-days N` changes the window of `collect`, `curate`, and `preview`. The default is 1 for `curate` and 7 for the others.
 - `KINDLE_DAILY_DB` sets the database path. The default is `kindle-daily.db` in the current directory. The Docker image already sets it to a file in the volume.
 - `KINDLE_DAILY_EDITIONS` sets the folder for the EPUB files. The default is `editions`.
@@ -127,6 +154,7 @@ OpenAI News, the Google AI blog, the GitHub blog, Engineering at Meta, and The D
 | `internal/feed` | Reads RSS |
 | `internal/mail` | Writes the messages and sends them through SMTP |
 | `internal/mailtest` | A local mail server for the tests |
+| `internal/schedule` | Waits for the time of day and retries failed steps |
 | `internal/store` | Saves and queries SQLite |
 
 A story is one row in `items`, identified by its normalized link. Each source that carried it is a row in `occurrences`, with the original title, link, and text. The outcome of each feed download is a row in `fetches`. Each fetched page is a row in `articles`, with the clean HTML of the article, or the reason it is missing. The score and reason for each story are in `reviews`, and the finished texts are in `summaries`. Each successful email is a row in `deliveries`.
