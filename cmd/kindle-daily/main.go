@@ -6,10 +6,12 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 	_ "time/tzdata"
 
 	"github.com/joaovitorwoliveira/kindle-daily/internal/ai"
 	"github.com/joaovitorwoliveira/kindle-daily/internal/feed"
+	"github.com/joaovitorwoliveira/kindle-daily/internal/schedule"
 )
 
 func main() {
@@ -26,6 +28,7 @@ func main() {
 			kindle:   os.Getenv("KINDLE_DAILY_KINDLE_ADDRESS"),
 			reader:   envOr("KINDLE_DAILY_READER_ADDRESS", os.Getenv("KINDLE_DAILY_SMTP_ADDRESS")),
 		},
+		retry: schedule.Retry{Attempts: 3, Pause: 5 * time.Minute},
 	}
 	if err := run(ctx, os.Args[1:], settings, feed.Sources, newModel, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
