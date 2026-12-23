@@ -55,7 +55,7 @@ Check that Git and Docker with Compose work on the computer that will run it. Th
 
 **3. Write the two files**
 
-- `config/newspaper.toml`: set the name and the sources. Find the RSS feed of each site and suggest others that match the answers. Atom feeds do not work. About 230 words take one minute to read, so choose `max_stories`, `lead_words`, and `story_words` to fit the reading time.
+- `config/newspaper.toml`: set the name and the sources. Find the RSS or Atom feed of each site and suggest others that match the answers. About 230 words take one minute to read, so choose `max_stories`, `lead_words`, and `story_words` to fit the reading time.
 - `config/profile.md`: copy `config/profile.example.md` and rewrite it with the answers. Show it to the person.
 
 Run `docker compose run --rm kindle-daily collect`. Replace any source that fails, then run it again.
@@ -131,7 +131,7 @@ name = "WWD"
 feed = "https://wwd.com/feed/"
 ```
 
-- Each source needs an RSS feed. To find one, search the web for the name of the site and "RSS". Atom feeds do not work yet.
+- Each source needs an RSS or Atom feed. To find one, search the web for the name of the site and "RSS".
 - `lead_words` is for the first story and `story_words` is for the others. Short articles get shorter summaries.
 - `max_stories`, `lead_words`, and `story_words` are optional. The defaults are 4, 650, and 450.
 - The name can have up to 40 characters, in the Latin or Cyrillic alphabet. The program draws it on the cover.
@@ -223,6 +223,8 @@ Set up the AI and the email first. The computer must be on at that time, so a sm
    docker compose up -d
    ```
 
+If something fails, such as an expired AI login, you get an email that says what went wrong. It cannot warn you when the email itself does not work or the computer is off.
+
 `docker compose logs` shows the time of the next edition and the result of the last ones. `docker compose down` stops the job and keeps your data. After you change `.env` or update the code, run `docker compose up -d --build`.
 
 ### Run it with Go
@@ -250,7 +252,7 @@ The usual order is `collect`, `curate`, `epub`, and `send`. `daily` does all of 
 - `epub` creates a file such as `the-morning-news-2026-12-23.epub`, named after your newspaper, with the stories that `curate` chose for the last collection, best first. It never uses the network or the AI. If no story was chosen, it creates no file. If you run it again, it replaces the file with the same date.
 - `send` emails the edition from the last collection. It does not need `epub` first. Each edition goes only once to the Kindle and once to your email, and a new run retries only what failed. `send -again` sends both again.
 - `daily` runs `collect`, `curate`, and `send`. It tries each step up to 3 times, 5 minutes apart. If some summaries still fail, it sends the stories that are ready.
-- `daily -at HH:MM` keeps running and does this every day at that time. It does not make up for a day when it was off at that time.
+- `daily -at HH:MM` keeps running and does this every day at that time. It does not make up for a day when it was off at that time. When a step still fails after the last try, it emails the reason to you.
 - `-days N` changes the window of `collect`, `curate`, and `preview`. The default is 1 for `curate` and 7 for the others.
 - `KINDLE_DAILY_DB` sets the database path. The default is `kindle-daily.db` in the current directory. The Docker image already sets it to a file in the volume.
 - `KINDLE_DAILY_EDITIONS` sets the folder for the EPUB files. The default is `editions`.
@@ -291,7 +293,7 @@ To change only the name, edit `newspaper.toml`. Other changes need a new build: 
 | `internal/curate` | Chooses the stories and checks the summaries |
 | `internal/download` | Downloads a page or feed, up to 10 MB |
 | `internal/epub` | Writes the EPUB file and draws the name on the cover |
-| `internal/feed` | Reads RSS |
+| `internal/feed` | Reads RSS and Atom |
 | `internal/mail` | Writes the messages and sends them through SMTP |
 | `internal/mailtest` | A local mail server for the tests |
 | `internal/schedule` | Waits for the time of day and retries failed steps |

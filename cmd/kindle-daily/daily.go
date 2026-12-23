@@ -55,11 +55,24 @@ func publishEveryDay(ctx context.Context, clockText string, settings settings, n
 			fmt.Fprintf(out, "Next edition: %s\n", next.Format("Monday, January 2 at 15:04 (MST -07:00)"))
 		},
 		func(ctx context.Context) {
-			if err := publishToday(ctx, settings, newModel, out); err != nil {
-				fmt.Fprintln(out, "error:", err)
-			}
+			publishOrWarn(ctx, settings, newModel, out)
 		})
 	return nil
+}
+
+func publishOrWarn(ctx context.Context, settings settings, newModel func() ai.Model, out io.Writer) {
+	startedAt := time.Now()
+	problem := publishToday(ctx, settings, newModel, out)
+	if problem == nil {
+		return
+	}
+	fmt.Fprintln(out, "error:", problem)
+	if ctx.Err() != nil {
+		return
+	}
+	if err := warnReader(ctx, settings, startedAt, problem, out); err != nil {
+		fmt.Fprintln(out, "error: warn the reader:", err)
+	}
 }
 
 func checkDaily(settings settings) error {

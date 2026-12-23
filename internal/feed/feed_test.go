@@ -35,6 +35,11 @@ func TestFetchKeepsRSSFieldsAndIgnoresExtensions(t *testing.T) {
 		{Title: "Q&A", URL: "https://news.example/1", Text: "<p>Whole article</p>", PublishedAt: time.Date(2026, 12, 21, 17, 0, 0, 0, time.UTC)},
 		{Title: "Two", URL: "https://news.example/2", Text: "Only summary"},
 	}
+	assertItems(t, items, want)
+}
+
+func assertItems(t *testing.T, items, want []Item) {
+	t.Helper()
 	if len(items) != len(want) {
 		t.Fatalf("got %d items, want %d", len(items), len(want))
 	}
@@ -45,11 +50,35 @@ func TestFetchKeepsRSSFieldsAndIgnoresExtensions(t *testing.T) {
 	}
 }
 
+func TestFetchReadsAtom(t *testing.T) {
+	items, err := fetchBody(t, `<?xml version="1.0"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/" xml:base="https://news.example/blog/">
+<title>Blog</title><link href="https://news.example"/>
+<entry><title type="html">Q&amp;amp;A about &lt;em&gt;tags&lt;/em&gt;</title><media:title>Photo</media:title>
+<link rel="self" href="https://news.example/1.atom"/><link rel="alternate" href="https://news.example/1"/>
+<published>2026-12-21T14:00:00-03:00</published><updated>2026-12-22T00:00:00Z</updated>
+<summary>Short</summary><content type="html">&lt;p&gt;Whole article&lt;/p&gt;</content></entry>
+<entry><title>Is a &lt; b?</title><link href="2"/><updated>2026-12-22T10:00:00Z</updated>
+<summary>Use a &lt; b</summary><content type="image/png" src="https://news.example/2.png"/></entry>
+<entry><title>Three</title><link rel="enclosure" href="https://news.example/3.mp3"/>
+<content type="xhtml"><div xmlns="http://www.w3.org/1999/xhtml"><p>Whole <b>text</b></p></div></content></entry>
+</feed>`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertItems(t, items, []Item{
+		{Title: "Q&A about tags", URL: "https://news.example/1", Text: "<p>Whole article</p>", PublishedAt: time.Date(2026, 12, 21, 17, 0, 0, 0, time.UTC)},
+		{Title: "Is a < b?", URL: "https://news.example/blog/2", Text: "Use a &lt; b", PublishedAt: time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)},
+		{Title: "Three", Text: `<div xmlns="http://www.w3.org/1999/xhtml"><p>Whole <b>text</b></p></div>`},
+	})
+}
+
 func TestFetchRejectsBadResponses(t *testing.T) {
 	for name, body := range map[string]string{
-		"HTML page":     `<html><body>Blocked</body></html>`,
-		"truncated RSS": `<rss><channel><item><title>Half`,
-		"over 10 MB":    `<rss><channel></channel></rss>` + strings.Repeat(" ", download.MaxBytes),
+		"HTML page":      `<html><body>Blocked</body></html>`,
+		"truncated RSS":  `<rss><channel><item><title>Half`,
+		"truncated Atom": `<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Half`,
+		"over 10 MB":     `<rss><channel></channel></rss>` + strings.Repeat(" ", download.MaxBytes),
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := fetchBody(t, body); err == nil {
