@@ -8,8 +8,8 @@ import (
 )
 
 type Source struct {
-	Name string
-	URL  string
+	Name string `toml:"name"`
+	URL  string `toml:"feed"`
 }
 
 var Sources = []Source{

@@ -1,0 +1,70 @@
+package config
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/joaovitorwoliveira/kindle-daily/internal/feed"
+)
+
+const source = "[[sources]]\nname = \"Runway\"\nfeed = \"https://runway.example/rss\"\n"
+
+func readText(t *testing.T, text string) (Newspaper, error) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "newspaper.toml")
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return Read(path)
+}
+
+func TestIncludedFileIsValid(t *testing.T) {
+	if _, err := Read("../../config/newspaper.toml"); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestLimitsAreOptional(t *testing.T) {
+	newspaper, err := readText(t, "name = \"Fashion Daily\"\nmax_stories = 2\n"+source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if newspaper.MaxStories != 2 || newspaper.LeadWords != 650 || newspaper.StoryWords != 450 {
+		t.Errorf("got %+v", newspaper)
+	}
+	if want := (feed.Source{Name: "Runway", URL: "https://runway.example/rss"}); newspaper.Sources[0] != want {
+		t.Errorf("got source %+v, want %+v", newspaper.Sources[0], want)
+	}
+}
+
+func TestInvalidSettingsAreExplained(t *testing.T) {
+	const name = "name = \"News\"\n"
+	tests := map[string]struct{ text, want string }{
+		"no name":            {source, "name must have"},
+		"long name":          {"name = \"" + strings.Repeat("a", 41) + "\"\n" + source, "name must have"},
+		"name in two lines":  {"name = \"News\\nToday\"\n" + source, "name must have"},
+		"no stories":         {name + "max_stories = 0\n" + source, "max_stories must be"},
+		"short summaries":    {name + "story_words = 10\n" + source, "story_words must be"},
+		"lead is shorter":    {name + "lead_words = 300\n" + source, "lead_words must be"},
+		"no sources":         {name, "at least one [[sources]]"},
+		"repeated source":    {name + source + source, `two sources have the name "Runway"`},
+		"feed is not a link": {name + "[[sources]]\nname = \"A\"\nfeed = \"runway.example\"\n", "source 1 needs a feed"},
+		"misspelled setting": {name + "max_storys = 3\n" + source, "unknown setting max_storys"},
+		"misspelled feed":    {name + "[[sources]]\nname = \"A\"\nurl = \"https://a.example\"\n", "unknown setting sources.url"},
+		"broken file":        {"name = News\n", "line 1"},
+	}
+	for name, test := range tests {
+		if _, err := readText(t, test.text); err == nil || !strings.Contains(err.Error(), test.want) {
+			t.Errorf("%s: got %v, want %q", name, err, test.want)
+		}
+	}
+}
+
+func TestMissingFileIsExplained(t *testing.T) {
+	_, err := Read(filepath.Join(t.TempDir(), "none.toml"))
+	if err == nil || !strings.Contains(err.Error(), "README") {
+		t.Errorf("got %v", err)
+	}
+}
