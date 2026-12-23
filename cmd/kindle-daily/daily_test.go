@@ -153,3 +153,60 @@ func TestScheduledDailyChecksTheTimeAndStopsCleanly(t *testing.T) {
 		t.Errorf("published before the time:\n%s", out.String())
 	}
 }
+
+func TestScheduledDailyWarnsTheReaderAboutAFailure(t *testing.T) {
+	pages := serveArticles(t)
+	good := serveFeed(t, rssItem("Ready", pages.URL+"/ready", time.Hour), rssItem("Broken", pages.URL+"/broken-summary", 2*time.Hour))
+	bad := httptest.NewServer(http.NotFoundHandler())
+	t.Cleanup(bad.Close)
+	for _, test := range []struct {
+		name, feed, failing string
+		wantMessages        int
+		wantSubject         string
+		wantProblem         string
+	}{
+		{"no problem", good.URL, "", 2, "", ""},
+		{"nothing collected", bad.URL, "", 1, "Test News: no edition today", "collect: every source failed"},
+		{"one summary missing", good.URL, "Broken", 3, "Test News: a problem with today's edition", "curate: 1 of 1 summaries failed"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			server := mailtest.NewServer(t, nil)
+			settings := withSources(dailySettings(t, server.Address), feed.Source{Name: "Blog", URL: test.feed})
+			newModel := func() ai.Model { return scriptedEditor{failing: test.failing} }
+			publishOrWarn(t.Context(), settings, newModel, &strings.Builder{})
+			messages := server.Messages()
+			if len(messages) != test.wantMessages {
+				t.Fatalf("got %d messages, want %d", len(messages), test.wantMessages)
+			}
+			if test.wantSubject == "" {
+				return
+			}
+			notice := mailtest.Read(t, messages[len(messages)-1])
+			if notice.Header.Get("To") != "reader@example.com" || notice.Subject != test.wantSubject {
+				t.Errorf("got %q to %q", notice.Subject, notice.Header.Get("To"))
+			}
+			assertContains(t, notice.HTML, test.wantProblem)
+		})
+	}
+}
+
+func TestScheduledDailyReportsAWarningThatWasNotSent(t *testing.T) {
+	bad := httptest.NewServer(http.NotFoundHandler())
+	t.Cleanup(bad.Close)
+	server := mailtest.NewServer(t, nil)
+	server.Refuse("reader@example.com")
+	settings := withSources(dailySettings(t, server.Address), feed.Source{Name: "Blog", URL: bad.URL})
+	var out strings.Builder
+	publishOrWarn(t.Context(), settings, noModel, &out)
+	assertContains(t, out.String(), "warning failed, next try in", "error: warn the reader: 550")
+}
+
+func TestScheduledDailyDoesNotWarnWhenStopped(t *testing.T) {
+	server := mailtest.NewServer(t, nil)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	publishOrWarn(ctx, withSources(dailySettings(t, server.Address), feed.Source{Name: "Blog", URL: "http://127.0.0.1:1"}), noModel, &strings.Builder{})
+	if server.SignIns() != 0 {
+		t.Error("sent a warning after the program was stopped")
+	}
+}

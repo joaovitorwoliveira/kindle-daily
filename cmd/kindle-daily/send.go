@@ -50,10 +50,9 @@ func sendEdition(ctx context.Context, settings settings, again bool, out io.Writ
 	if err != nil {
 		return err
 	}
-	account := mail.Account{Server: settings.mail.server, Address: settings.mail.address, Password: settings.mail.password}
 	var failures []error
 	for _, delivery := range deliveries {
-		if err := deliver(ctx, db, account, edition, delivery, again, out); err != nil {
+		if err := deliver(ctx, db, settings.mail.account(), edition, delivery, again, out); err != nil {
 			failures = append(failures, fmt.Errorf("send to %s: %w", delivery.target, err))
 		}
 	}
@@ -102,6 +101,10 @@ func newDeliveries(settings settings, runAt time.Time, stories []store.EditionSt
 		}},
 		{store.TargetEmail, mail.Message{To: settings.mail.reader, Subject: book.Title(), HTML: page}},
 	}, nil
+}
+
+func (s mailSettings) account() mail.Account {
+	return mail.Account{Server: s.server, Address: s.address, Password: s.password}
 }
 
 func (s mailSettings) check() error {
