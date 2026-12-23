@@ -1,23 +1,15 @@
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="en" lang="en">
 <head>
-  <title>{{.Title}}</title>
+  <title>Contents</title>
 </head>
 <body>
-  <h1>{{.Title}}</h1>
-  <p>{{.StoryCount}} {{if eq .StoryCount 1}}story{{else}}stories{{end}} · {{.ReadingMinutes}} min read</p>
-  <nav epub:type="toc" id="toc">
-    <h2>Contents</h2>
+  <nav epub:type="toc">
+    <h1>Contents</h1>
     <ol>
-      {{- range $i, $section := .Sections}}
-      <li>
-        <a href="section-{{$i}}.xhtml">{{$section.Name}}</a>
-        <ol>
-          {{- range $j, $story := $section.Stories}}
-          <li><a href="section-{{$i}}.xhtml#story-{{$j}}">{{$story.Title}}</a></li>
-          {{- end}}
-        </ol>
-      </li>
+      <li><a href="front.xhtml">Front Page</a></li>
+      {{- range $i, $story := .Stories}}
+      <li><a href="story-{{$i}}.xhtml">{{$story.Headline}}</a></li>
       {{- end}}
     </ol>
   </nav>

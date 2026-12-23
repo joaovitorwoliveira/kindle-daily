@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"html"
 	"io"
 	"os"
 	"path/filepath"
@@ -11,11 +10,10 @@ import (
 	"time"
 
 	"github.com/joaovitorwoliveira/kindle-daily/internal/epub"
-	"github.com/joaovitorwoliveira/kindle-daily/internal/feed"
 	"github.com/joaovitorwoliveira/kindle-daily/internal/store"
 )
 
-func createEdition(ctx context.Context, paths paths, sources []feed.Source, window time.Duration, out io.Writer) error {
+func createEdition(ctx context.Context, paths paths, out io.Writer) error {
 	db, err := openCollected(ctx, paths.db)
 	if err != nil {
 		return err
@@ -25,70 +23,36 @@ func createEdition(ctx context.Context, paths paths, sources []feed.Source, wind
 	if err != nil {
 		return err
 	}
-	stories, err := db.StoriesSince(ctx, runAt.Add(-window))
+	date := runAt.Format(time.DateOnly)
+	stories, err := db.EditionStories(ctx, date)
 	if err != nil {
 		return err
 	}
 	if len(stories) == 0 {
-		fmt.Fprintln(out, "No stories in this period, so no file was created.")
+		fmt.Fprintf(out, "No stories were chosen for %s, so no file was created. If you have not run \"kindle-daily curate\" for this collection, run it first.\n", date)
 		return nil
 	}
-	book := epub.Book{
-		Title:       "Kindle Daily, " + runAt.Format("2 January 2006"),
-		CollectedAt: runAt,
-		Sections:    groupBySource(sources, stories),
-	}
-	path := filepath.Join(paths.editions, "kindle-daily-"+runAt.Format("2006-01-02")+".epub")
+	book := newBook(runAt, stories)
+	path := filepath.Join(paths.editions, "the-morning-news-"+date+".epub")
 	if err := saveBook(path, book); err != nil {
 		return fmt.Errorf("save edition: %w", err)
 	}
-	fmt.Fprintf(out, "%s: %d stories, %d min read\n", path, book.StoryCount(), book.ReadingMinutes())
+	fmt.Fprintf(out, "%s: %d stories, %d min read\n", path, len(book.Stories), book.Minutes())
 	return nil
 }
 
-func groupBySource(sources []feed.Source, stories []store.Story) []epub.Section {
-	bySource := map[string][]epub.Story{}
-	var names []string
-	for _, source := range sources {
-		names = append(names, source.Name)
-		bySource[source.Name] = nil
-	}
+func newBook(runAt time.Time, stories []store.EditionStory) epub.Book {
+	book := epub.Book{CollectedAt: runAt}
 	for _, story := range stories {
-		chosen := firstWithText(story.Occurrences)
-		if _, known := bySource[chosen.Source]; !known {
-			names = append(names, chosen.Source)
-		}
-		bySource[chosen.Source] = append(bySource[chosen.Source], epub.Story{
-			Title:       storyTitle(chosen),
-			URL:         chosen.URL,
-			Paragraphs:  feed.Excerpt(chosen.Text, chosen.TextKind),
-			PublishedAt: chosen.PublishedAt,
+		book.Stories = append(book.Stories, epub.Story{
+			Section:    story.Section,
+			Headline:   story.Headline,
+			Deck:       story.Deck,
+			Source:     story.Source,
+			Paragraphs: strings.Split(story.Body, "\n\n"),
 		})
 	}
-	var sections []epub.Section
-	for _, name := range names {
-		if len(bySource[name]) > 0 {
-			sections = append(sections, epub.Section{Name: name, Stories: bySource[name]})
-		}
-	}
-	return sections
-}
-
-func firstWithText(occurrences []store.Occurrence) store.Occurrence {
-	for _, o := range occurrences {
-		if o.TextKind != feed.TextEmpty {
-			return o
-		}
-	}
-	return occurrences[0]
-}
-
-func storyTitle(o store.Occurrence) string {
-	title := strings.Join(strings.Fields(html.UnescapeString(o.Title)), " ")
-	if title == "" {
-		return o.URL
-	}
-	return title
+	return book
 }
 
 func saveBook(path string, book epub.Book) error {

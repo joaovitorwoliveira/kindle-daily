@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"embed"
 	"encoding/xml"
+	"errors"
 	"html/template"
 	"io"
 	"strconv"
@@ -15,47 +16,38 @@ import (
 //go:embed templates
 var templateFiles embed.FS
 
+//go:embed assets
+var assets embed.FS
+
 var templates = template.Must(template.ParseFS(templateFiles, "templates/*"))
 
 const wordsPerMinute = 230
 
 type Book struct {
-	Title       string
 	CollectedAt time.Time
-	Sections    []Section
-}
-
-type Section struct {
-	Name    string
-	Stories []Story
+	Stories     []Story
 }
 
 type Story struct {
-	Title       string
-	URL         string
-	Paragraphs  []string
-	PublishedAt time.Time
+	Section    string
+	Headline   string
+	Deck       string
+	Source     string
+	Paragraphs []string
 }
 
-func (b Book) StoryCount() int {
-	count := 0
-	for _, section := range b.Sections {
-		count += len(section.Stories)
-	}
-	return count
-}
-
-func (b Book) ReadingMinutes() int {
+func (b Book) Minutes() int {
 	words := 0
-	for _, section := range b.Sections {
-		for _, story := range section.Stories {
-			words += len(strings.Fields(story.Title))
-			for _, paragraph := range story.Paragraphs {
-				words += len(strings.Fields(paragraph))
-			}
-		}
+	for _, story := range b.Stories {
+		words += story.words()
 	}
-	return max(1, MinutesToRead(words))
+	return MinutesToRead(words)
+}
+
+func (s Story) Minutes() int { return MinutesToRead(s.words()) }
+
+func (s Story) words() int {
+	return len(strings.Fields(s.Headline + " " + s.Deck + " " + strings.Join(s.Paragraphs, " ")))
 }
 
 func MinutesToRead(words int) int {
@@ -71,22 +63,37 @@ func Write(w io.Writer, book Book) error {
 	if _, err := io.WriteString(mimetype, "application/epub+zip"); err != nil {
 		return err
 	}
-	if err := addPage(archive, "META-INF/container.xml", "container.xml", nil); err != nil {
+	cover := "covers/" + strings.ToLower(book.CollectedAt.Weekday().String()) + ".jpg"
+	if err := errors.Join(
+		addPage(archive, "META-INF/container.xml", "container.xml", nil),
+		addPage(archive, "EPUB/package.opf", "package.opf", book),
+		addPage(archive, "EPUB/nav.xhtml", "nav.xhtml", book),
+		addAsset(archive, "EPUB/cover.jpg", cover),
+		addAsset(archive, "EPUB/style.css", "style.css"),
+		addPage(archive, "EPUB/front.xhtml", "front.xhtml", book),
+	); err != nil {
 		return err
 	}
-	if err := addPage(archive, "EPUB/package.opf", "package.opf", book); err != nil {
-		return err
-	}
-	if err := addPage(archive, "EPUB/nav.xhtml", "nav.xhtml", book); err != nil {
-		return err
-	}
-	for i, section := range book.Sections {
-		name := "EPUB/section-" + strconv.Itoa(i) + ".xhtml"
-		if err := addPage(archive, name, "section.xhtml", section); err != nil {
+	for i, story := range book.Stories {
+		name := "EPUB/story-" + strconv.Itoa(i) + ".xhtml"
+		if err := addPage(archive, name, "story.xhtml", story); err != nil {
 			return err
 		}
 	}
 	return archive.Close()
+}
+
+func addAsset(archive *zip.Writer, name, asset string) error {
+	content, err := assets.ReadFile("assets/" + asset)
+	if err != nil {
+		return err
+	}
+	file, err := archive.Create(name)
+	if err != nil {
+		return err
+	}
+	_, err = file.Write(content)
+	return err
 }
 
 func addPage(archive *zip.Writer, name, templateName string, data any) error {

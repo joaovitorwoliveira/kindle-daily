@@ -2,7 +2,9 @@
 
 A daily AI and engineering newspaper for Kindle, built in Go.
 
-It collects news from five feeds, fetches the full articles, and stores everything in SQLite. An AI model reads them with your profile in mind, chooses up to 4 stories a day, and summarizes them. It also creates an EPUB edition with the last day of news. For now, the EPUB still has the short texts from the feeds. The summaries and a new design come next.
+It collects news from five feeds, fetches the full articles, and stores everything in SQLite. An AI model reads them with your profile in mind, chooses up to 4 stories a day, and summarizes them. The result is *The Morning News*: an EPUB with a cover for each day of the week, a front page, and one summary per story.
+
+![The cover, the front page, and a story](docs/preview.png)
 
 ## Run it
 
@@ -12,10 +14,10 @@ You need Git and Docker with Compose. You do not need Go.
 git clone https://github.com/joaovitorwoliveira/kindle-daily.git
 cd kindle-daily
 docker compose run --rm kindle-daily collect
-docker compose run --rm kindle-daily epub
+docker compose run --rm kindle-daily preview
 ```
 
-The edition appears in the `editions` folder. You can send it to your Kindle with [Send to Kindle](https://www.amazon.com/sendtokindle).
+This downloads the news and lists it. To create an edition, set up the AI next.
 
 The first command builds the image, so it takes longer. After you update or change the code, run `docker compose build`.
 
@@ -43,11 +45,14 @@ The database is in a Docker volume, so it stays when a container is removed. `do
    docker compose run --rm --entrypoint claude kindle-daily setup-token
    ```
 
-4. Choose and summarize the news of the day.
+4. Choose and summarize the news of the day, then create the edition.
 
    ```sh
    docker compose run --rm kindle-daily curate
+   docker compose run --rm kindle-daily epub
    ```
+
+The edition appears in the `editions` folder. You can send it to your Kindle with [Send to Kindle](https://www.amazon.com/sendtokindle).
 
 The article texts and your profile are sent to Google or Anthropic. Check the privacy settings of your account and the terms of each program. Each run counts toward the limits of your plan. The program does not pass paid API keys to them and turns off the use of Google AI credits.
 
@@ -57,6 +62,7 @@ With Go 1.27.5 or later, you can run it without Docker:
 
 ```sh
 go run ./cmd/kindle-daily collect
+go run ./cmd/kindle-daily curate
 go run ./cmd/kindle-daily epub
 ```
 
@@ -67,8 +73,8 @@ This uses its own database, separate from the one in Docker. For `curate`, insta
 - `collect` downloads the feeds and saves stories from the last 7 days. When a feed has only a summary, it also fetches the original page and saves the article. If you run it again, it adds only what is new.
 - `curate` scores the stories from the day before the last collection, keeps up to 4 with a score of 7 or more, and summarizes them. It shows the reason for every choice. If you run it again, it reuses what is ready and retries only what failed. A change in your profile applies only to stories without a score.
 - `preview` reads the database and never uses the network.
-- `epub` creates `kindle-daily-YYYY-MM-DD.epub` with the stories from the day before the last collection, grouped by source. It never uses the network. Each story has a short text from its feed and a link to the original. If you run it again, it replaces the file with the same date.
-- `-days N` changes the window of any command. The default is 1 for `curate` and `epub`, and 7 for the others.
+- `epub` creates `the-morning-news-YYYY-MM-DD.epub` with the stories that `curate` chose for the last collection, best first. It never uses the network or the AI. If no story was chosen, it creates no file. If you run it again, it replaces the file with the same date.
+- `-days N` changes the window of `collect`, `curate`, and `preview`. The default is 1 for `curate` and 7 for the others.
 - `KINDLE_DAILY_DB` sets the database path. The default is `kindle-daily.db` in the current directory. The Docker image already sets it to a file in the volume.
 - `KINDLE_DAILY_EDITIONS` sets the folder for the EPUB files. The default is `editions`.
 - `KINDLE_DAILY_PROFILE` sets the path of the reader profile. The default is `config/profile.md`.
@@ -90,8 +96,8 @@ OpenAI News, the Google AI blog, the GitHub blog, Engineering at Meta, and The D
 | `internal/collect` | Runs up to 3 downloads at once and finds repeated links |
 | `internal/curate` | Chooses the stories and checks the summaries |
 | `internal/download` | Downloads a page or feed, up to 10 MB |
-| `internal/epub` | Writes the EPUB file |
-| `internal/feed` | Reads RSS and shortens its texts |
+| `internal/epub` | Writes the EPUB file with the covers and the design |
+| `internal/feed` | Reads RSS |
 | `internal/store` | Saves and queries SQLite |
 
 A story is one row in `items`, identified by its normalized link. Each source that carried it is a row in `occurrences`, with the original title, link, and text. The outcome of each feed download is a row in `fetches`. Each fetched page is a row in `articles`, with the clean HTML of the article, or the reason it is missing. The score and reason for each story are in `reviews`, and the finished texts are in `summaries`.

@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en" lang="en">
+<head>
+  <title>Front Page</title>
+  <link rel="stylesheet" type="text/css" href="style.css"/>
+</head>
+<body>
+  <p class="bar">{{len .Stories}} {{if eq (len .Stories) 1}}story{{else}}stories{{end}} · {{.Minutes}} {{if eq .Minutes 1}}minute{{else}}minutes{{end}} of reading</p>
+  <p class="name">The Morning News</p>
+  <p class="bar date">{{.CollectedAt.Format "Monday, January 2, 2006"}}</p>
+  {{- range $i, $story := .Stories}}
+  <div class="item{{if eq $i 0}} lead{{end}}">
+    <p class="kicker">{{$story.Section}}</p>
+    <h2><a href="story-{{$i}}.xhtml">{{$story.Headline}}</a></h2>
+    <p class="deck">{{$story.Deck}}</p>
+    <p class="meta">{{$story.Source}} · {{$story.Minutes}} min read</p>
+  </div>
+  {{- end}}
+</body>
+</html>
