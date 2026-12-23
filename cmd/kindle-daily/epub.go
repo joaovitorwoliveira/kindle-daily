@@ -13,8 +13,8 @@ import (
 	"github.com/joaovitorwoliveira/kindle-daily/internal/store"
 )
 
-func createEdition(ctx context.Context, paths paths, out io.Writer) error {
-	db, err := openCollected(ctx, paths.db)
+func createEdition(ctx context.Context, settings settings, out io.Writer) error {
+	db, err := openCollected(ctx, settings.db)
 	if err != nil {
 		return err
 	}
@@ -33,7 +33,7 @@ func createEdition(ctx context.Context, paths paths, out io.Writer) error {
 		return nil
 	}
 	book := newBook(runAt, stories)
-	path := filepath.Join(paths.editions, "the-morning-news-"+date+".epub")
+	path := filepath.Join(settings.editions, "the-morning-news-"+date+".epub")
 	if err := saveBook(path, book); err != nil {
 		return fmt.Errorf("save edition: %w", err)
 	}

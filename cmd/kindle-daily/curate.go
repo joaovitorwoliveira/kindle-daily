@@ -12,18 +12,14 @@ import (
 	"github.com/joaovitorwoliveira/kindle-daily/internal/ai"
 	"github.com/joaovitorwoliveira/kindle-daily/internal/curate"
 	"github.com/joaovitorwoliveira/kindle-daily/internal/epub"
-	"github.com/joaovitorwoliveira/kindle-daily/internal/store"
 )
 
-func curateNews(ctx context.Context, paths paths, model ai.Model, window time.Duration, out io.Writer) error {
-	profile, err := readProfile(paths.profile)
+func curateNews(ctx context.Context, settings settings, model ai.Model, window time.Duration, out io.Writer) error {
+	profile, err := readProfile(settings.profile)
 	if err != nil {
 		return err
 	}
-	if _, err := os.Stat(paths.db); errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("%w: run \"kindle-daily collect\" first", store.ErrNoRuns)
-	}
-	db, err := store.Open(ctx, paths.db)
+	db, err := openForWriting(ctx, settings.db)
 	if err != nil {
 		return err
 	}
