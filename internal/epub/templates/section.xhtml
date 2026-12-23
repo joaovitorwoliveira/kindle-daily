@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en" lang="en">
+<head>
+  <title>{{.Name}}</title>
+</head>
+<body>
+  <h1>{{.Name}}</h1>
+  {{- range $j, $story := .Stories}}
+  <section id="story-{{$j}}">
+    <h2>{{$story.Title}}</h2>
+    {{- if not $story.PublishedAt.IsZero}}
+    <p><small>{{$story.PublishedAt.Format "2 January 2006"}}</small></p>
+    {{- end}}
+    {{- range $story.Paragraphs}}
+    <p>{{.}}</p>
+    {{- end}}
+    <p><a href="{{$story.URL}}">Original article</a></p>
+  </section>
+  {{- end}}
+</body>
+</html>

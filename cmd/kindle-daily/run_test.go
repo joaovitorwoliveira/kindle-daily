@@ -43,10 +43,14 @@ func serveArticles(t *testing.T) *httptest.Server {
 	return server
 }
 
+func testPaths(db string) paths {
+	return paths{db: db, editions: filepath.Join(filepath.Dir(db), "editions")}
+}
+
 func mustRun(t *testing.T, command, db string, sources []feed.Source) string {
 	t.Helper()
 	var out strings.Builder
-	if err := run(t.Context(), []string{command}, db, sources, &out); err != nil {
+	if err := run(t.Context(), []string{command}, testPaths(db), sources, &out); err != nil {
 		t.Fatalf("%s: %v", command, err)
 	}
 	return out.String()
@@ -101,7 +105,7 @@ func TestFailedSourceIsReportedAndOthersAreShown(t *testing.T) {
 	assertContains(t, mustRun(t, "preview", db, sources), "Bad: FAILED: unexpected HTTP status 404", "Good: 1 new", "1. Good news")
 
 	var out strings.Builder
-	if err := run(t.Context(), []string{"collect"}, db, sources[1:], &out); err == nil {
+	if err := run(t.Context(), []string{"collect"}, testPaths(db), sources[1:], &out); err == nil {
 		t.Error("collect succeeded although every source failed")
 	}
 }
@@ -136,7 +140,7 @@ func TestFailedArticleKeepsStoryAndDoesNotFailCollect(t *testing.T) {
 }
 
 func TestPreviewBeforeFirstCollection(t *testing.T) {
-	err := run(context.Background(), []string{"preview"}, filepath.Join(t.TempDir(), "none.db"), nil, &strings.Builder{})
+	err := run(context.Background(), []string{"preview"}, testPaths(filepath.Join(t.TempDir(), "none.db")), nil, &strings.Builder{})
 	if !errors.Is(err, store.ErrNoRuns) {
 		t.Errorf("got %v, want ErrNoRuns", err)
 	}

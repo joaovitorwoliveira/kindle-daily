@@ -13,12 +13,19 @@ import (
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	path := os.Getenv("KINDLE_DAILY_DB")
-	if path == "" {
-		path = "kindle-daily.db"
+	paths := paths{
+		db:       envOr("KINDLE_DAILY_DB", "kindle-daily.db"),
+		editions: envOr("KINDLE_DAILY_EDITIONS", "editions"),
 	}
-	if err := run(ctx, os.Args[1:], path, feed.Sources, os.Stdout); err != nil {
+	if err := run(ctx, os.Args[1:], paths, feed.Sources, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(1)
 	}
+}
+
+func envOr(name, fallback string) string {
+	if value := os.Getenv(name); value != "" {
+		return value
+	}
+	return fallback
 }

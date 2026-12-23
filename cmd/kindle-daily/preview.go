@@ -2,11 +2,9 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"html"
 	"io"
-	"os"
 	"strings"
 	"time"
 	"unicode"
@@ -16,13 +14,7 @@ import (
 )
 
 func previewNews(ctx context.Context, path string, sources []feed.Source, window time.Duration, out io.Writer) error {
-	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("%w: run \"kindle-daily collect\" first", store.ErrNoRuns)
-	}
-	db, err := store.OpenReadOnly(ctx, path)
-	if errors.Is(err, store.ErrOldDatabase) {
-		return fmt.Errorf("%w: run \"kindle-daily collect\" to update it", err)
-	}
+	db, err := openCollected(ctx, path)
 	if err != nil {
 		return err
 	}
