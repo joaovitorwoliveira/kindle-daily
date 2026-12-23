@@ -188,6 +188,23 @@ This uses its own database, separate from the one in Docker. For `curate`, insta
 
 `collect` exits with an error only when every source fails or the database cannot be written. A page that fails is reported and tried again in the next collections, up to 3 times in total.
 
+## How it looks
+
+The newspaper is made for an e-ink screen: black ink, thin lines, and no color, icons, or links to the web. The sun on the cover rises a little more each day, from Monday to Sunday.
+
+![The seven covers, one for each day of the week](docs/covers.png)
+
+| Part | Style | Where to change it |
+| --- | --- | --- |
+| Cover drawing | One image for each day, 1600 × 2560 pixels | `internal/epub/assets/covers` |
+| Name on the cover | Playfair Display ExtraBold, drawn by the program | `internal/epub/cover.go` |
+| Front page | The name between lines, then the stories, with the first one larger | `internal/epub/templates/front.xhtml` |
+| Story | Section, headline, one sentence in italics, source and reading time, then the text | `internal/epub/templates/story.xhtml` |
+| Text | The font and size the reader chose on the Kindle, justified, with indented paragraphs | `internal/epub/assets/style.css` |
+| Email | The headlines with links to the original articles | `internal/mail/digest.html` |
+
+To change only the name, edit `newspaper.toml`. Other changes need a new build: `docker compose build`.
+
 ## How it is organized
 
 | Package | Responsibility |
