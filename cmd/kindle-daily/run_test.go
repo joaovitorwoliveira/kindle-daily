@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/joaovitorwoliveira/kindle-daily/internal/config"
 	"github.com/joaovitorwoliveira/kindle-daily/internal/feed"
 	"github.com/joaovitorwoliveira/kindle-daily/internal/store"
 )
@@ -44,7 +45,11 @@ func serveArticles(t *testing.T) *httptest.Server {
 }
 
 func testSettings(db string) settings {
-	return settings{db: db, editions: filepath.Join(filepath.Dir(db), "editions")}
+	return settings{
+		newspaper: config.Newspaper{Name: "Test News", MaxStories: 4, LeadWords: 650, StoryWords: 450},
+		db:        db,
+		editions:  filepath.Join(filepath.Dir(db), "editions"),
+	}
 }
 
 func withSources(settings settings, sources ...feed.Source) settings {

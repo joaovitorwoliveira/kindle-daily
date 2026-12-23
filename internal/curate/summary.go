@@ -13,11 +13,7 @@ import (
 	"github.com/joaovitorwoliveira/kindle-daily/internal/store"
 )
 
-const (
-	leadWords       = 650
-	storyWords      = 450
-	maxSummaryWords = 800
-)
+const extraWords = 150
 
 //go:embed prompts/summary.md
 var summaryInstructions string
@@ -38,13 +34,13 @@ type summaryAnswer struct {
 	Paragraphs []string `json:"paragraphs"`
 }
 
-func summarize(ctx context.Context, model ai.Model, story store.Candidate, lead bool) (store.Summary, ai.Reply, error) {
+func summarize(ctx context.Context, model ai.Model, brief Brief, story store.Candidate, lead bool) (store.Summary, ai.Reply, error) {
 	article := strings.Join(strings.Fields(feed.PlainText(story.HTML)), " ")
 	input, err := json.Marshal(summaryInput{
 		Source:      story.Source,
 		Title:       story.Title,
 		Article:     article,
-		TargetWords: targetWords(len(strings.Fields(article)), lead),
+		TargetWords: brief.targetWords(len(strings.Fields(article)), lead),
 	})
 	if err != nil {
 		return store.Summary{}, ai.Reply{}, err
@@ -56,7 +52,7 @@ func summarize(ctx context.Context, model ai.Model, story store.Candidate, lead 
 		Schema:       summarySchema,
 		Check: func(answer []byte) error {
 			var err error
-			summary, err = readSummary(answer)
+			summary, err = readSummary(answer, brief.LeadWords+extraWords)
 			return err
 		},
 	})
@@ -66,15 +62,15 @@ func summarize(ctx context.Context, model ai.Model, story store.Candidate, lead 
 	return summary, reply, err
 }
 
-func targetWords(articleWords int, lead bool) int {
-	target := storyWords
+func (b Brief) targetWords(articleWords int, lead bool) int {
+	target := b.StoryWords
 	if lead {
-		target = leadWords
+		target = b.LeadWords
 	}
 	return min(target, articleWords*3/4)
 }
 
-func readSummary(answer []byte) (store.Summary, error) {
+func readSummary(answer []byte, mostWords int) (store.Summary, error) {
 	var parsed summaryAnswer
 	if err := json.Unmarshal(answer, &parsed); err != nil {
 		return store.Summary{}, err
@@ -94,8 +90,8 @@ func readSummary(answer []byte) (store.Summary, error) {
 		return store.Summary{}, errors.New("the summary has an empty field")
 	}
 	summary.Words = len(strings.Fields(summary.Headline + " " + summary.Deck + " " + summary.Body))
-	if summary.Words > maxSummaryWords {
-		return store.Summary{}, fmt.Errorf("the summary has %d words, more than %d", summary.Words, maxSummaryWords)
+	if summary.Words > mostWords {
+		return store.Summary{}, fmt.Errorf("the summary has %d words, more than %d", summary.Words, mostWords)
 	}
 	return summary, nil
 }

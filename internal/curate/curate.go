@@ -15,6 +15,13 @@ const (
 	eventMemoryDays = 7
 )
 
+type Brief struct {
+	Profile    string
+	MaxStories int
+	LeadWords  int
+	StoryWords int
+}
+
 type Edition struct {
 	Date        string
 	Stories     []Story
@@ -36,7 +43,7 @@ type summaryResult struct {
 	err     error
 }
 
-func Run(ctx context.Context, db *store.Store, model ai.Model, profile string, runAt time.Time, window time.Duration) (Edition, error) {
+func Run(ctx context.Context, db *store.Store, model ai.Model, brief Brief, runAt time.Time, window time.Duration) (Edition, error) {
 	edition := Edition{Date: runAt.Format(time.DateOnly)}
 	candidates, err := db.Candidates(ctx, runAt.Add(-window), edition.Date)
 	if err != nil {
@@ -64,7 +71,7 @@ func Run(ctx context.Context, db *store.Store, model ai.Model, profile string, r
 		}
 	}
 	if len(pending) > 0 {
-		added, reply, err := reviewStories(ctx, model, profile, events, pending)
+		added, reply, err := reviewStories(ctx, model, brief.Profile, events, pending)
 		if err != nil {
 			return edition, fmt.Errorf("review stories: %w", err)
 		}
@@ -93,10 +100,10 @@ func Run(ctx context.Context, db *store.Store, model ai.Model, profile string, r
 		}
 	}
 	sortByScore(ranked)
-	chosen := choose(waiting, events, maxStories-len(summaries))
+	chosen := choose(waiting, events, brief.MaxStories-len(summaries))
 	failures := map[int64]error{}
 	lead := leadStory(ranked, chosen, summaries)
-	for result := range summarizeAll(ctx, model, chosen, byID, lead) {
+	for result := range summarizeAll(ctx, model, brief, chosen, byID, lead) {
 		if ctx.Err() != nil {
 			return edition, ctx.Err()
 		}
@@ -146,7 +153,7 @@ func leadStory(ranked, chosen []store.Review, summaries map[int64]store.Summary)
 	return 0
 }
 
-func summarizeAll(ctx context.Context, model ai.Model, chosen []store.Review, stories map[int64]store.Candidate, lead int64) <-chan summaryResult {
+func summarizeAll(ctx context.Context, model ai.Model, brief Brief, chosen []store.Review, stories map[int64]store.Candidate, lead int64) <-chan summaryResult {
 	results := make(chan summaryResult, len(chosen))
 	slots := make(chan struct{}, maxConcurrent)
 	var wg sync.WaitGroup
@@ -154,7 +161,7 @@ func summarizeAll(ctx context.Context, model ai.Model, chosen []store.Review, st
 		wg.Go(func() {
 			slots <- struct{}{}
 			defer func() { <-slots }()
-			summary, reply, err := summarize(ctx, model, stories[review.ItemID], review.ItemID == lead)
+			summary, reply, err := summarize(ctx, model, brief, stories[review.ItemID], review.ItemID == lead)
 			results <- summaryResult{summary, reply, err}
 		})
 	}

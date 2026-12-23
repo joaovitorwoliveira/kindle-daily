@@ -84,11 +84,13 @@ func openStore(t *testing.T) *store.Store {
 	return db
 }
 
+var brief = Brief{Profile: "Reader", MaxStories: 4, LeadWords: 650, StoryWords: 450}
+
 var today = time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
 
 func runEdition(t *testing.T, db *store.Store, editor *fakeEditor, day time.Time) (Edition, error) {
 	t.Helper()
-	return Run(t.Context(), db, editor, "Reader", day, 24*time.Hour)
+	return Run(t.Context(), db, editor, brief, day, 24*time.Hour)
 }
 
 func chosenTitles(edition Edition) []string {
@@ -131,7 +133,7 @@ func TestEditionKeepsTheFourBestStories(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertChosen(t, edition, "b", "c", "d", "e")
-	if editor.targets["b"] != leadWords || editor.targets["c"] != storyWords {
+	if editor.targets["b"] != 650 || editor.targets["c"] != 450 {
 		t.Errorf("targets: %v", editor.targets)
 	}
 	words := 0
@@ -142,6 +144,29 @@ func TestEditionKeepsTheFourBestStories(t *testing.T) {
 	}
 	if minutes := epub.MinutesToRead(words); minutes > 15 {
 		t.Errorf("the edition takes %d minutes", minutes)
+	}
+}
+
+func TestBriefSetsTheNumberAndLengthOfTheStories(t *testing.T) {
+	db := openStore(t)
+	addStories(t, db, today, "a", "b", "c")
+	editor := newEditor(map[string]int{"a": 7, "b": 10, "c": 9})
+	editor.summaryWords = 100
+	short := Brief{Profile: "Reader", MaxStories: 2, LeadWords: 200, StoryWords: 120}
+	edition, err := Run(t.Context(), db, editor, short, today, 24*time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertChosen(t, edition, "b", "c")
+	if editor.targets["b"] != 200 || editor.targets["c"] != 120 {
+		t.Errorf("targets: %v", editor.targets)
+	}
+
+	editor.summaryWords = 400
+	addStories(t, db, today.AddDate(0, 0, 1), "d")
+	editor.scores["d"] = 9
+	if _, err := Run(t.Context(), db, editor, short, today.AddDate(0, 0, 1), 24*time.Hour); err == nil {
+		t.Error("a summary of 400 words was accepted for a target of 200")
 	}
 }
 
@@ -177,7 +202,7 @@ func TestTheNextDayDoesNotRepeatStoriesOrEvents(t *testing.T) {
 	}
 	tomorrow := today.AddDate(0, 0, 1)
 	addStories(t, db, tomorrow, "b", "c")
-	edition, err := Run(t.Context(), db, editor, "Reader", tomorrow, 7*24*time.Hour)
+	edition, err := Run(t.Context(), db, editor, brief, tomorrow, 7*24*time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +218,7 @@ func TestRunningAgainReusesFinishedWork(t *testing.T) {
 	if _, err := runEdition(t, db, newEditor(map[string]int{"a": 9, "b": 3}), today); err != nil {
 		t.Fatal(err)
 	}
-	edition, err := Run(t.Context(), db, nil, "Reader", today, 24*time.Hour)
+	edition, err := Run(t.Context(), db, nil, brief, today, 24*time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -252,7 +277,7 @@ func TestStoriesWithoutTheArticleAreCountedButNotReviewed(t *testing.T) {
 	if err := db.Save(t.Context(), batch); err != nil {
 		t.Fatal(err)
 	}
-	edition, err := Run(t.Context(), db, nil, "Reader", today, 24*time.Hour)
+	edition, err := Run(t.Context(), db, nil, brief, today, 24*time.Hour)
 	if err != nil || edition.WithoutText != 1 || len(edition.Stories) != 0 {
 		t.Errorf("got %+v, %v", edition, err)
 	}
@@ -277,19 +302,19 @@ func TestInvalidReviewsAreRefused(t *testing.T) {
 }
 
 func TestLongOrEmptySummariesAreRefused(t *testing.T) {
-	for name, paragraph := range map[string]string{"long": strings.Repeat("word ", maxSummaryWords), "empty": " "} {
+	for name, paragraph := range map[string]string{"long": strings.Repeat("word ", 800), "empty": " "} {
 		answer, err := json.Marshal(summaryAnswer{Headline: "Headline", Deck: "Deck", Paragraphs: []string{paragraph}})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := readSummary(answer); err == nil {
+		if _, err := readSummary(answer, 800); err == nil {
 			t.Errorf("%s summary was accepted", name)
 		}
 	}
 }
 
 func TestShortArticlesGetShorterSummaries(t *testing.T) {
-	if got := targetWords(200, true); got != 150 {
+	if got := brief.targetWords(200, true); got != 150 {
 		t.Errorf("got %d words, want 150", got)
 	}
 }
