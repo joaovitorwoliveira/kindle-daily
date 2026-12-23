@@ -10,7 +10,7 @@ import (
 const excerptWords = 60
 
 func Excerpt(text string, kind TextKind) []string {
-	plain := strings.Join(strings.Fields(plainText(text)), " ")
+	plain := strings.Join(strings.Fields(PlainText(text)), " ")
 	switch kind {
 	case TextEmpty:
 		return nil

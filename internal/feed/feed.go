@@ -40,7 +40,7 @@ const FullTextWords = 100
 var markup = regexp.MustCompile(`(?s)<!--.*?-->|<(?:"[^"]*"|'[^']*'|[^"'>])*>`)
 
 func (i Item) TextKind() TextKind {
-	switch words := len(strings.Fields(plainText(i.Text))); {
+	switch words := len(strings.Fields(PlainText(i.Text))); {
 	case words == 0:
 		return TextEmpty
 	case words < FullTextWords:
@@ -50,6 +50,6 @@ func (i Item) TextKind() TextKind {
 	}
 }
 
-func plainText(text string) string {
+func PlainText(text string) string {
 	return html.UnescapeString(markup.ReplaceAllString(text, " "))
 }

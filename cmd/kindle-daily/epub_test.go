@@ -98,7 +98,7 @@ func TestEmptyPeriodKeepsPreviousEdition(t *testing.T) {
 	}
 
 	var out strings.Builder
-	if err := run(t.Context(), []string{"epub", "-days", "3"}, testPaths(db), sources, &out); err != nil {
+	if err := run(t.Context(), []string{"epub", "-days", "3"}, testPaths(db), sources, nil, &out); err != nil {
 		t.Fatal(err)
 	}
 	before, err := os.ReadFile(onlyEdition(t, db))

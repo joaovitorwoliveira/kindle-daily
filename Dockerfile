@@ -4,11 +4,31 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/kindle-daily ./cmd/kindle-daily
-RUN mkdir /out/data /out/editions
 
-FROM gcr.io/distroless/static-debian13:nonroot
+FROM debian:13-slim AS programs
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl
+RUN mkdir /programs
+RUN curl -fsSL https://claude.ai/install.sh -o /tmp/claude.sh \
+    && bash /tmp/claude.sh 2.1.357 \
+    && cp -L /root/.local/bin/claude /programs/claude
+RUN curl -fsSL https://antigravity.google/cli/install.sh -o /tmp/agy.sh \
+    && bash /tmp/agy.sh \
+    && cp -L /root/.local/bin/agy /programs/agy
+
+FROM debian:13-slim
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --uid 65532 --no-create-home --home-dir /login reader \
+    && install -d -o reader -g reader /data /editions /login /config
+COPY --from=programs /programs/ /usr/local/bin/
 COPY --from=build /out/kindle-daily /usr/local/bin/kindle-daily
-COPY --from=build --chown=nonroot:nonroot /out/data /data
-COPY --from=build --chown=nonroot:nonroot /out/editions /editions
-ENV KINDLE_DAILY_DB=/data/kindle-daily.db KINDLE_DAILY_EDITIONS=/editions
+ENV HOME=/login \
+    KINDLE_DAILY_DB=/data/kindle-daily.db \
+    KINDLE_DAILY_EDITIONS=/editions \
+    KINDLE_DAILY_PROFILE=/config/profile.md \
+    AGY_CLI_FORCE_FILE_TOKEN_STORAGE=true \
+    AGY_CLI_DISABLE_AUTO_UPDATE=true \
+    DISABLE_AUTOUPDATER=1
+USER reader
 ENTRYPOINT ["/usr/local/bin/kindle-daily"]

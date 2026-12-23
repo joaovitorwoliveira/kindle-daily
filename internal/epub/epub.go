@@ -55,7 +55,11 @@ func (b Book) ReadingMinutes() int {
 			}
 		}
 	}
-	return max(1, (words+wordsPerMinute-1)/wordsPerMinute)
+	return max(1, MinutesToRead(words))
+}
+
+func MinutesToRead(words int) int {
+	return (words + wordsPerMinute - 1) / wordsPerMinute
 }
 
 func Write(w io.Writer, book Book) error {

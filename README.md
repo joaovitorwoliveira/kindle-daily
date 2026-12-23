@@ -2,7 +2,7 @@
 
 A daily AI and engineering newspaper for Kindle, built in Go.
 
-It collects news from four feeds, fetches the full articles, stores everything in SQLite, and creates an EPUB edition with the last day of news. AI summaries and delivery to the Kindle come later.
+It collects news from five feeds, fetches the full articles, and stores everything in SQLite. An AI model reads them with your profile in mind, chooses up to 4 stories a day, and summarizes them. It also creates an EPUB edition with the last day of news. For now, the EPUB still has the short texts from the feeds. The summaries and a new design come next.
 
 ## Run it
 
@@ -21,6 +21,36 @@ The first command builds the image, so it takes longer. After you update or chan
 
 The database is in a Docker volume, so it stays when a container is removed. `docker compose down --volumes` deletes it.
 
+### Set up the AI
+
+`curate` uses your own subscription through the official command-line programs, so it needs no API key. It asks Gemini Neon through [Antigravity](https://antigravity.google/docs) first, which needs a paid Google AI plan. If that fails, it asks Claude Sonnet through [Claude Code](https://code.claude.com/docs), which needs a paid Claude plan. One of the two is enough.
+
+1. Create your reader profile and edit it. Git ignores this file.
+
+   ```sh
+   cp config/profile.example.md config/profile.md
+   ```
+
+2. Sign in to Antigravity. The login stays in a Docker volume.
+
+   ```sh
+   docker compose run --rm --entrypoint agy kindle-daily login --no-browser
+   ```
+
+3. Create a token for Claude Code. Save it in a file named `.env` as `CLAUDE_CODE_OAUTH_TOKEN=your-token`. Git ignores this file too.
+
+   ```sh
+   docker compose run --rm --entrypoint claude kindle-daily setup-token
+   ```
+
+4. Choose and summarize the news of the day.
+
+   ```sh
+   docker compose run --rm kindle-daily curate
+   ```
+
+The article texts and your profile are sent to Google or Anthropic. Check the privacy settings of your account and the terms of each program. Each run counts toward the limits of your plan. The program does not pass paid API keys to them and turns off the use of Google AI credits.
+
 ### Run it with Go
 
 With Go 1.27.5 or later, you can run it without Docker:
@@ -30,16 +60,19 @@ go run ./cmd/kindle-daily collect
 go run ./cmd/kindle-daily epub
 ```
 
-This uses its own database, separate from the one in Docker.
+This uses its own database, separate from the one in Docker. For `curate`, install `agy` or `claude` and sign in on your computer.
 
 ### Commands
 
 - `collect` downloads the feeds and saves stories from the last 7 days. When a feed has only a summary, it also fetches the original page and saves the article. If you run it again, it adds only what is new.
+- `curate` scores the stories from the day before the last collection, keeps up to 4 with a score of 7 or more, and summarizes them. It shows the reason for every choice. If you run it again, it reuses what is ready and retries only what failed. A change in your profile applies only to stories without a score.
 - `preview` reads the database and never uses the network.
 - `epub` creates `kindle-daily-YYYY-MM-DD.epub` with the stories from the day before the last collection, grouped by source. It never uses the network. Each story has a short text from its feed and a link to the original. If you run it again, it replaces the file with the same date.
-- `-days N` changes the window of any command. The default is 1 for `epub` and 7 for the others.
+- `-days N` changes the window of any command. The default is 1 for `curate` and `epub`, and 7 for the others.
 - `KINDLE_DAILY_DB` sets the database path. The default is `kindle-daily.db` in the current directory. The Docker image already sets it to a file in the volume.
 - `KINDLE_DAILY_EDITIONS` sets the folder for the EPUB files. The default is `editions`.
+- `KINDLE_DAILY_PROFILE` sets the path of the reader profile. The default is `config/profile.md`.
+- `KINDLE_DAILY_GEMINI_MODEL` and `KINDLE_DAILY_CLAUDE_MODEL` change the models. The defaults are `gemini-4-neon-medium` and `claude-sonnet-5-6`.
 
 `collect` exits with an error only when every source fails or the database cannot be written. A page that fails is reported and tried again in the next collections, up to 3 times in total.
 
@@ -52,14 +85,16 @@ OpenAI News, the Google AI blog, the GitHub blog, Engineering at Meta, and The D
 | Package | Responsibility |
 | --- | --- |
 | `cmd/kindle-daily` | Reads the command and prints the results |
+| `internal/ai` | Asks Antigravity, then Claude Code if it fails |
 | `internal/article` | Extracts the article from a page with [go-readability](https://codeberg.org/readeck/go-readability) |
 | `internal/collect` | Runs up to 3 downloads at once and finds repeated links |
+| `internal/curate` | Chooses the stories and checks the summaries |
 | `internal/download` | Downloads a page or feed, up to 10 MB |
 | `internal/epub` | Writes the EPUB file |
 | `internal/feed` | Reads RSS and shortens its texts |
 | `internal/store` | Saves and queries SQLite |
 
-A story is one row in `items`, identified by its normalized link. Each source that carried it is a row in `occurrences`, with the original title, link, and text. The outcome of each feed download is a row in `fetches`. Each fetched page is a row in `articles`, with the clean HTML of the article, or the reason it is missing.
+A story is one row in `items`, identified by its normalized link. Each source that carried it is a row in `occurrences`, with the original title, link, and text. The outcome of each feed download is a row in `fetches`. Each fetched page is a row in `articles`, with the clean HTML of the article, or the reason it is missing. The score and reason for each story are in `reviews`, and the finished texts are in `summaries`.
 
 Each story has a label for the text its feed provides: `empty`, `headline` (1 to 99 words), or `full` (100 words or more).
 
@@ -70,6 +105,6 @@ go vet ./...
 go test -race ./...
 ```
 
-The tests use invented feeds and pages and need no internet access. The race detector needs a C compiler.
+The tests use invented feeds, pages, and AI answers. They need no internet access and no subscription. The race detector needs a C compiler.
 
 To also check the EPUB with [EPUBCheck](https://github.com/w3c/epubcheck), which needs Java, set `EPUBCHECK_JAR` to the path of `epubcheck.jar`. CI always does this.

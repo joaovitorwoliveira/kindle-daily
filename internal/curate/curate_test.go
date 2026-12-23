@@ -1,0 +1,295 @@
+package curate
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/joaovitorwoliveira/kindle-daily/internal/ai"
+	"github.com/joaovitorwoliveira/kindle-daily/internal/epub"
+	"github.com/joaovitorwoliveira/kindle-daily/internal/feed"
+	"github.com/joaovitorwoliveira/kindle-daily/internal/store"
+)
+
+type fakeEditor struct {
+	mu           sync.Mutex
+	scores       map[string]int
+	events       map[string]string
+	failing      map[string]bool
+	summaryWords int
+	reviewed     []string
+	published    []string
+	targets      map[string]int
+}
+
+func (f *fakeEditor) Ask(_ context.Context, request ai.Request) (ai.Reply, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var answer any
+	if request.Schema == reviewSchema {
+		var input reviewInput
+		if err := json.Unmarshal([]byte(request.Input), &input); err != nil {
+			return ai.Reply{}, err
+		}
+		f.published = input.PublishedEvents
+		var reviews []map[string]any
+		for _, story := range input.Stories {
+			f.reviewed = append(f.reviewed, story.Title)
+			event := f.events[story.Title]
+			if event == "" {
+				event = "event " + story.Title
+			}
+			reviews = append(reviews, map[string]any{
+				"id": story.ID, "score": f.scores[story.Title], "reason": "Because.", "section": "AI", "event": event,
+			})
+		}
+		answer = map[string]any{"reviews": reviews}
+	} else {
+		var input summaryInput
+		if err := json.Unmarshal([]byte(request.Input), &input); err != nil {
+			return ai.Reply{}, err
+		}
+		f.targets[input.Title] = input.TargetWords
+		if f.failing[input.Title] {
+			return ai.Reply{}, errors.New("no summary")
+		}
+		answer = map[string]any{
+			"headline": input.Title, "deck": "Deck.", "paragraphs": []string{strings.Repeat("word ", f.summaryWords)},
+		}
+	}
+	encoded, err := json.Marshal(answer)
+	if err != nil {
+		return ai.Reply{}, err
+	}
+	return ai.Reply{Answer: encoded, Model: "fake", Tokens: 10}, request.Check(encoded)
+}
+
+func newEditor(scores map[string]int) *fakeEditor {
+	return &fakeEditor{scores: scores, events: map[string]string{}, failing: map[string]bool{}, targets: map[string]int{}, summaryWords: 400}
+}
+
+func openStore(t *testing.T) *store.Store {
+	t.Helper()
+	db, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "news.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	return db
+}
+
+var today = time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
+
+func runEdition(t *testing.T, db *store.Store, editor *fakeEditor, day time.Time) (Edition, error) {
+	t.Helper()
+	return Run(t.Context(), db, editor, "Reader", day, 24*time.Hour)
+}
+
+func chosenTitles(edition Edition) []string {
+	var titles []string
+	for _, story := range edition.Stories {
+		if story.Summary != nil {
+			titles = append(titles, story.Title)
+		}
+	}
+	return titles
+}
+
+func assertChosen(t *testing.T, edition Edition, want ...string) {
+	t.Helper()
+	if got := chosenTitles(edition); fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("chosen %v, want %v", got, want)
+	}
+}
+
+func addStories(t *testing.T, db *store.Store, runAt time.Time, titles ...string) {
+	t.Helper()
+	batch := store.Batch{RunAt: runAt, Source: "Blog"}
+	for _, title := range titles {
+		batch.Entries = append(batch.Entries, store.Entry{Key: "https://blog/" + title, Item: feed.Item{
+			Title: title, URL: "https://blog/" + title, Text: "<p>" + strings.Repeat("fact ", 1000) + "</p>", PublishedAt: runAt.Add(-time.Hour),
+		}})
+	}
+	if err := db.Save(t.Context(), batch); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestEditionKeepsTheFourBestStories(t *testing.T) {
+	db := openStore(t)
+	addStories(t, db, today, "a", "b", "c", "d", "e", "f")
+	editor := newEditor(map[string]int{"a": 7, "b": 10, "c": 9, "d": 8, "e": 8, "f": 6})
+	editor.summaryWords = 790
+	edition, err := runEdition(t, db, editor, today)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertChosen(t, edition, "b", "c", "d", "e")
+	if editor.targets["b"] != leadWords || editor.targets["c"] != storyWords {
+		t.Errorf("targets: %v", editor.targets)
+	}
+	words := 0
+	for _, story := range edition.Stories {
+		if story.Summary != nil {
+			words += story.Summary.Words
+		}
+	}
+	if minutes := epub.MinutesToRead(words); minutes > 15 {
+		t.Errorf("the edition takes %d minutes", minutes)
+	}
+}
+
+func TestWeakDayHasNoStories(t *testing.T) {
+	db := openStore(t)
+	addStories(t, db, today, "a", "b")
+	edition, err := runEdition(t, db, newEditor(map[string]int{"a": 6, "b": 2}), today)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertChosen(t, edition)
+}
+
+func TestOnlyOneStoryPerEvent(t *testing.T) {
+	db := openStore(t)
+	addStories(t, db, today, "a", "b")
+	editor := newEditor(map[string]int{"a": 8, "b": 9})
+	editor.events = map[string]string{"a": "Launch", "b": "launch"}
+	edition, err := runEdition(t, db, editor, today)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertChosen(t, edition, "b")
+}
+
+func TestTheNextDayDoesNotRepeatStoriesOrEvents(t *testing.T) {
+	db := openStore(t)
+	addStories(t, db, today, "a")
+	editor := newEditor(map[string]int{"a": 9, "b": 9, "c": 8})
+	editor.events = map[string]string{"a": "launch", "b": "launch"}
+	if _, err := runEdition(t, db, editor, today); err != nil {
+		t.Fatal(err)
+	}
+	tomorrow := today.AddDate(0, 0, 1)
+	addStories(t, db, tomorrow, "b", "c")
+	edition, err := Run(t.Context(), db, editor, "Reader", tomorrow, 7*24*time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertChosen(t, edition, "c")
+	if len(edition.Stories) != 2 || fmt.Sprint(editor.published) != "[launch]" {
+		t.Errorf("reviewed %d stories with events %v", len(edition.Stories), editor.published)
+	}
+}
+
+func TestRunningAgainReusesFinishedWork(t *testing.T) {
+	db := openStore(t)
+	addStories(t, db, today, "a", "b")
+	if _, err := runEdition(t, db, newEditor(map[string]int{"a": 9, "b": 3}), today); err != nil {
+		t.Fatal(err)
+	}
+	edition, err := Run(t.Context(), db, nil, "Reader", today, 24*time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertChosen(t, edition, "a")
+	if edition.Tokens != 0 {
+		t.Errorf("the second run reported %d tokens", edition.Tokens)
+	}
+}
+
+func TestNewStoriesOnlyFillFreePlaces(t *testing.T) {
+	db := openStore(t)
+	addStories(t, db, today, "a", "b", "c")
+	editor := newEditor(map[string]int{"a": 7, "b": 7, "c": 7, "d": 9, "e": 10})
+	if _, err := runEdition(t, db, editor, today); err != nil {
+		t.Fatal(err)
+	}
+	later := today.Add(time.Hour)
+	addStories(t, db, later, "d", "e")
+	edition, err := runEdition(t, db, editor, later)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := chosenTitles(edition); len(got) != 4 || got[0] != "e" {
+		t.Errorf("chosen %v", got)
+	}
+	if len(editor.reviewed) != 5 {
+		t.Errorf("reviewed %v", editor.reviewed)
+	}
+}
+
+func TestFailedSummaryKeepsTheOthersAndIsRetried(t *testing.T) {
+	db := openStore(t)
+	addStories(t, db, today, "a", "b")
+	editor := newEditor(map[string]int{"a": 9, "b": 8})
+	editor.failing["a"] = true
+	edition, err := runEdition(t, db, editor, today)
+	if err == nil {
+		t.Fatal("the failed summary was not reported")
+	}
+	assertChosen(t, edition, "b")
+
+	retry := newEditor(nil)
+	edition, err = runEdition(t, db, retry, today)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertChosen(t, edition, "a", "b")
+	if len(retry.reviewed) != 0 || len(retry.targets) != 1 {
+		t.Errorf("the retry reviewed %v and summarized %v", retry.reviewed, retry.targets)
+	}
+}
+
+func TestStoriesWithoutTheArticleAreCountedButNotReviewed(t *testing.T) {
+	db := openStore(t)
+	batch := store.Batch{RunAt: today, Source: "Blog", Entries: []store.Entry{{Key: "https://blog/x", Item: feed.Item{Title: "x", URL: "https://blog/x"}}}}
+	if err := db.Save(t.Context(), batch); err != nil {
+		t.Fatal(err)
+	}
+	edition, err := Run(t.Context(), db, nil, "Reader", today, 24*time.Hour)
+	if err != nil || edition.WithoutText != 1 || len(edition.Stories) != 0 {
+		t.Errorf("got %+v, %v", edition, err)
+	}
+}
+
+func TestInvalidReviewsAreRefused(t *testing.T) {
+	stories := []store.Candidate{{ItemID: 1}, {ItemID: 2}}
+	const valid = `{"id":1,"score":7,"reason":"r","section":"s","event":"e"}`
+	tests := map[string]string{
+		"unknown story":  valid + `,{"id":3,"score":7,"reason":"r","section":"s","event":"e"}`,
+		"repeated story": valid + `,` + valid,
+		"missing story":  valid,
+		"score above 10": valid + `,{"id":2,"score":11,"reason":"r","section":"s","event":"e"}`,
+		"negative score": valid + `,{"id":2,"score":-1,"reason":"r","section":"s","event":"e"}`,
+		"empty reason":   valid + `,{"id":2,"score":7,"reason":" ","section":"s","event":"e"}`,
+	}
+	for name, reviews := range tests {
+		if _, err := readReviews([]byte(`{"reviews":[`+reviews+`]}`), stories); err == nil {
+			t.Errorf("%s was accepted", name)
+		}
+	}
+}
+
+func TestLongOrEmptySummariesAreRefused(t *testing.T) {
+	for name, paragraph := range map[string]string{"long": strings.Repeat("word ", maxSummaryWords), "empty": " "} {
+		answer, err := json.Marshal(summaryAnswer{Headline: "Headline", Deck: "Deck", Paragraphs: []string{paragraph}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := readSummary(answer); err == nil {
+			t.Errorf("%s summary was accepted", name)
+		}
+	}
+}
+
+func TestShortArticlesGetShorterSummaries(t *testing.T) {
+	if got := targetWords(200, true); got != 150 {
+		t.Errorf("got %d words, want 150", got)
+	}
+}
