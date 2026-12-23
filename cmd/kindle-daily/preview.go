@@ -27,7 +27,7 @@ func previewNews(ctx context.Context, path string, sources []feed.Source, window
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "Last collection: %s\n\n", runAt.Format("2006-01-02 15:04 UTC"))
+	fmt.Fprintf(out, "Last collection: %s\n\n", runAt.Format("2006-01-02 15:04 MST"))
 	printFetches(out, sources, fetches)
 	printStories(out, stories)
 	return nil
