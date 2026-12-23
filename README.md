@@ -8,6 +8,19 @@ It collects news from the sites you list, fetches the full articles, and stores 
 
 It comes ready for AI and engineering news. [Two files](#make-it-yours) turn it into a newspaper about fashion, football, or anything else.
 
+## How it works
+
+![The daily job collects news from sites and blogs, chooses the best stories, summarizes them, and sends the newspaper to the Kindle and the links by email](docs/how-it-works.png)
+
+1. **Collect:** it reads the feeds of the sites and blogs you list, and fetches the full article when a feed has only a summary.
+2. **Choose:** the AI scores each new story against your profile. Only the best ones enter the newspaper.
+3. **Summarize:** the AI writes a short text from each full article, so you can follow the story without opening it.
+4. **Send:** the program builds the EPUB and emails it to your Kindle. You get a second email with the links to the original articles.
+
+Every step saves its work in a SQLite database. If something fails, the next run continues from there.
+
+To change the drawing, open [`how-it-works.excalidraw`](docs/how-it-works.excalidraw) in [Excalidraw](https://excalidraw.com) and export it again as PNG.
+
 ## Run it
 
 You need Git and Docker with Compose. You do not need Go.
