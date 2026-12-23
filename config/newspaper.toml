@@ -1,0 +1,35 @@
+# Your newspaper. What you like to read goes in config/profile.md.
+
+# The name on the cover, the front page, and the emails.
+name = "The Morning News"
+
+# The most stories in one edition. Some days have fewer.
+max_stories = 4
+
+# The length of the summaries, in words. The first story can be longer.
+# About 230 words take one minute to read.
+lead_words = 650
+story_words = 450
+
+# Where the news comes from. Each site needs an RSS feed.
+# To add one, copy the three lines of a source.
+
+[[sources]]
+name = "OpenAI"
+feed = "https://openai.com/news/rss.xml"
+
+[[sources]]
+name = "Google AI"
+feed = "https://blog.google/innovation-and-ai/technology/ai/rss/"
+
+[[sources]]
+name = "GitHub"
+feed = "https://blog.github.com/feed/"
+
+[[sources]]
+name = "Meta Engineering"
+feed = "https://engineering.fb.com/feed/"
+
+[[sources]]
+name = "The Decoder"
+feed = "https://the-decoder.com/feed/"

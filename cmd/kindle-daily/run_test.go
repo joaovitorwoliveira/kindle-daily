@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/joaovitorwoliveira/kindle-daily/internal/config"
 	"github.com/joaovitorwoliveira/kindle-daily/internal/feed"
 	"github.com/joaovitorwoliveira/kindle-daily/internal/store"
 )
@@ -44,13 +45,22 @@ func serveArticles(t *testing.T) *httptest.Server {
 }
 
 func testSettings(db string) settings {
-	return settings{db: db, editions: filepath.Join(filepath.Dir(db), "editions")}
+	return settings{
+		newspaper: config.Newspaper{Name: "Test News", MaxStories: 4, LeadWords: 650, StoryWords: 450},
+		db:        db,
+		editions:  filepath.Join(filepath.Dir(db), "editions"),
+	}
+}
+
+func withSources(settings settings, sources ...feed.Source) settings {
+	settings.newspaper.Sources = sources
+	return settings
 }
 
 func mustRun(t *testing.T, command, db string, sources []feed.Source) string {
 	t.Helper()
 	var out strings.Builder
-	if err := run(t.Context(), []string{command}, testSettings(db), sources, nil, &out); err != nil {
+	if err := run(t.Context(), []string{command}, withSources(testSettings(db), sources...), nil, &out); err != nil {
 		t.Fatalf("%s: %v", command, err)
 	}
 	return out.String()
@@ -105,7 +115,7 @@ func TestFailedSourceIsReportedAndOthersAreShown(t *testing.T) {
 	assertContains(t, mustRun(t, "preview", db, sources), "Bad: FAILED: unexpected HTTP status 404", "Good: 1 new", "1. Good news")
 
 	var out strings.Builder
-	if err := run(t.Context(), []string{"collect"}, testSettings(db), sources[1:], nil, &out); err == nil {
+	if err := run(t.Context(), []string{"collect"}, withSources(testSettings(db), sources[1:]...), nil, &out); err == nil {
 		t.Error("collect succeeded although every source failed")
 	}
 }
@@ -139,8 +149,21 @@ func TestFailedArticleKeepsStoryAndDoesNotFailCollect(t *testing.T) {
 	assertContains(t, mustRun(t, "preview", db, sources), "1. Works", "article: 120 words", "2. Broken", "article: FAILED: unexpected HTTP status 404")
 }
 
+func TestPreviewShowsTheTimeZoneOfTheCollection(t *testing.T) {
+	local := time.Local
+	time.Local = time.FixedZone("BRT", -3*60*60)
+	t.Cleanup(func() { time.Local = local })
+	pages := serveArticles(t)
+	source := serveFeed(t, rssItem("Story", pages.URL+"/story", time.Hour))
+	sources := []feed.Source{{Name: "A", URL: source.URL}}
+	db := filepath.Join(t.TempDir(), "news.db")
+
+	mustRun(t, "collect", db, sources)
+	assertContains(t, mustRun(t, "preview", db, sources), "Last collection: "+time.Now().Format("2006-01-02"), " BRT\n")
+}
+
 func TestPreviewBeforeFirstCollection(t *testing.T) {
-	err := run(context.Background(), []string{"preview"}, testSettings(filepath.Join(t.TempDir(), "none.db")), nil, nil, &strings.Builder{})
+	err := run(context.Background(), []string{"preview"}, testSettings(filepath.Join(t.TempDir(), "none.db")), nil, &strings.Builder{})
 	if !errors.Is(err, store.ErrNoRuns) {
 		t.Errorf("got %v, want ErrNoRuns", err)
 	}

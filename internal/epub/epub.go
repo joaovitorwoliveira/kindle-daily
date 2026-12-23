@@ -11,6 +11,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 //go:embed templates
@@ -24,6 +27,7 @@ var templates = template.Must(template.ParseFS(templateFiles, "templates/*"))
 const wordsPerMinute = 230
 
 type Book struct {
+	Name        string
 	CollectedAt time.Time
 	Stories     []Story
 }
@@ -34,6 +38,26 @@ type Story struct {
 	Deck       string
 	Source     string
 	Paragraphs []string
+}
+
+func (b Book) Title() string {
+	return b.Name + ", " + b.CollectedAt.Format("January 2")
+}
+
+func (b Book) FileName() string {
+	plain := strings.Map(func(r rune) rune {
+		if unicode.Is(unicode.Mn, r) {
+			return -1
+		}
+		return unicode.ToLower(r)
+	}, norm.NFD.String(b.Name))
+	words := strings.FieldsFunc(plain, func(r rune) bool {
+		return (r < 'a' || r > 'z') && (r < '0' || r > '9')
+	})
+	if len(words) == 0 {
+		words = []string{"newspaper"}
+	}
+	return strings.Join(words, "-") + "-" + b.CollectedAt.Format(time.DateOnly) + ".epub"
 }
 
 func (b Book) Minutes() int {
@@ -63,12 +87,11 @@ func Write(w io.Writer, book Book) error {
 	if _, err := io.WriteString(mimetype, "application/epub+zip"); err != nil {
 		return err
 	}
-	cover := "covers/" + strings.ToLower(book.CollectedAt.Weekday().String()) + ".jpg"
 	if err := errors.Join(
 		addPage(archive, "META-INF/container.xml", "container.xml", nil),
 		addPage(archive, "EPUB/package.opf", "package.opf", book),
 		addPage(archive, "EPUB/nav.xhtml", "nav.xhtml", book),
-		addAsset(archive, "EPUB/cover.jpg", cover),
+		addCover(archive, book),
 		addAsset(archive, "EPUB/style.css", "style.css"),
 		addPage(archive, "EPUB/front.xhtml", "front.xhtml", book),
 	); err != nil {
@@ -81,6 +104,14 @@ func Write(w io.Writer, book Book) error {
 		}
 	}
 	return archive.Close()
+}
+
+func addCover(archive *zip.Writer, book Book) error {
+	file, err := archive.Create("EPUB/cover.jpg")
+	if err != nil {
+		return err
+	}
+	return writeCover(file, book.Name, book.CollectedAt.Weekday())
 }
 
 func addAsset(archive *zip.Writer, name, asset string) error {

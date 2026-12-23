@@ -1,8 +1,8 @@
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="edition" xml:lang="en">
   <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
     <dc:identifier id="edition">kindle-daily-{{.CollectedAt.Format "2006-01-02"}}</dc:identifier>
-    <dc:title>The Morning News, {{.CollectedAt.Format "January 2"}}</dc:title>
-    <dc:creator>The Morning News</dc:creator>
+    <dc:title>{{.Title}}</dc:title>
+    <dc:creator>{{.Name}}</dc:creator>
     <dc:language>en</dc:language>
     <dc:date>{{.CollectedAt.Format "2006-01-02"}}</dc:date>
     <meta property="dcterms:modified">{{.CollectedAt.Format "2006-01-02T15:04:05Z"}}</meta>

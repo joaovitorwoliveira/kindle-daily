@@ -28,7 +28,12 @@ func curateNews(ctx context.Context, settings settings, model ai.Model, window t
 	if err != nil {
 		return err
 	}
-	edition, err := curate.Run(ctx, db, model, profile, runAt, window)
+	edition, err := curate.Run(ctx, db, model, curate.Brief{
+		Profile:    profile,
+		MaxStories: settings.newspaper.MaxStories,
+		LeadWords:  settings.newspaper.LeadWords,
+		StoryWords: settings.newspaper.StoryWords,
+	}, runAt, window)
 	printCuration(out, edition)
 	if errors.Is(err, ai.ErrUnavailable) {
 		return fmt.Errorf("%w\nIf a program is not installed or not signed in, see \"Set up the AI\" in the README", err)

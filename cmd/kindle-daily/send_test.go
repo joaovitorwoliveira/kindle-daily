@@ -24,7 +24,7 @@ func sendSettings(db, server string) settings {
 func runSend(t *testing.T, settings settings, args ...string) (string, error) {
 	t.Helper()
 	var out strings.Builder
-	err := run(t.Context(), append([]string{"send"}, args...), settings, nil, nil, &out)
+	err := run(t.Context(), append([]string{"send"}, args...), settings, nil, &out)
 	return out.String(), err
 }
 
@@ -56,8 +56,8 @@ func TestSendDeliversTheEditionOnce(t *testing.T) {
 	if email.Header.Get("To") != "reader@example.com" || email.FileName != "" {
 		t.Errorf("the email went to %q with file %q", email.Header.Get("To"), email.FileName)
 	}
-	assertContains(t, email.Subject, "The Morning News, ")
-	assertContains(t, email.HTML, "/Best\"", "Headline Best</a>", "Blog")
+	assertContains(t, email.Subject, "Test News, ")
+	assertContains(t, email.HTML, "Test News</h1>", "/Best\"", "Headline Best</a>", "Blog")
 	if strings.Contains(email.HTML, "Rejected") || strings.Contains(email.HTML, "First of Best") {
 		t.Errorf("the email has more than the chosen links:\n%s", email.HTML)
 	}

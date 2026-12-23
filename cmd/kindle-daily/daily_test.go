@@ -64,7 +64,7 @@ func TestDailyCollectsChoosesAndSendsOnce(t *testing.T) {
 	newModel := func() ai.Model { return scriptedEditor{} }
 
 	for range 2 {
-		if err := run(t.Context(), []string{"daily"}, settings, sources, newModel, &strings.Builder{}); err != nil {
+		if err := run(t.Context(), []string{"daily"}, withSources(settings, sources...), newModel, &strings.Builder{}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -98,7 +98,7 @@ func TestDailyRetriesTheCollectionAndTheModel(t *testing.T) {
 	}
 
 	var out strings.Builder
-	err := run(t.Context(), []string{"daily"}, dailySettings(t, server.Address), []feed.Source{{Name: "Blog", URL: flaky.URL}}, newModel, &out)
+	err := run(t.Context(), []string{"daily"}, withSources(dailySettings(t, server.Address), feed.Source{Name: "Blog", URL: flaky.URL}), newModel, &out)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestDailySendsTheReadyStoriesWhenOneSummaryFails(t *testing.T) {
 	server := mailtest.NewServer(t, nil)
 	newModel := func() ai.Model { return scriptedEditor{failing: "Broken"} }
 
-	err := run(t.Context(), []string{"daily"}, dailySettings(t, server.Address), []feed.Source{{Name: "Blog", URL: source.URL}}, newModel, &strings.Builder{})
+	err := run(t.Context(), []string{"daily"}, withSources(dailySettings(t, server.Address), feed.Source{Name: "Blog", URL: source.URL}), newModel, &strings.Builder{})
 	if err == nil || !strings.Contains(err.Error(), "curate: 1 of 1 summaries failed") {
 		t.Errorf("got %v", err)
 	}
@@ -128,7 +128,7 @@ func TestDailyChecksTheSettingsBeforeCollecting(t *testing.T) {
 	settings := dailySettings(t, "")
 	settings.mail.password = ""
 	var out strings.Builder
-	err := run(t.Context(), []string{"daily"}, settings, nil, noModel, &out)
+	err := run(t.Context(), []string{"daily"}, settings, noModel, &out)
 	if err == nil || !strings.Contains(err.Error(), "KINDLE_DAILY_SMTP_PASSWORD") || out.Len() > 0 {
 		t.Errorf("got %v and output %q", err, out.String())
 	}
@@ -136,7 +136,7 @@ func TestDailyChecksTheSettingsBeforeCollecting(t *testing.T) {
 
 func TestScheduledDailyChecksTheTimeAndStopsCleanly(t *testing.T) {
 	settings := dailySettings(t, "")
-	err := run(t.Context(), []string{"daily", "-at", "7am"}, settings, nil, noModel, &strings.Builder{})
+	err := run(t.Context(), []string{"daily", "-at", "7am"}, settings, noModel, &strings.Builder{})
 	if err == nil || !strings.Contains(err.Error(), "HH:MM") {
 		t.Errorf("got %v", err)
 	}
@@ -145,7 +145,7 @@ func TestScheduledDailyChecksTheTimeAndStopsCleanly(t *testing.T) {
 	defer cancel()
 	inTwoHours := time.Now().Add(2 * time.Hour).Format("15:04")
 	var out strings.Builder
-	if err := run(ctx, []string{"daily", "-at", inTwoHours}, settings, nil, noModel, &out); err != nil {
+	if err := run(ctx, []string{"daily", "-at", inTwoHours}, settings, noModel, &out); err != nil {
 		t.Errorf("got %v when stopped", err)
 	}
 	assertContains(t, out.String(), "Next edition: ", " at "+inTwoHours)

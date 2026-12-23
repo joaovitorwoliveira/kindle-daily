@@ -10,7 +10,7 @@ Return one review for each story, with the same id:
   - 4 to 6: related to the reader's interests, but optional.
   - 0 to 3: something the profile rejects, or unrelated.
 - reason: one short, concrete sentence that explains the score.
-- section: a newspaper section of one to three words, such as AI Agents or Industry.
-- event: a short lowercase name for the real event behind the story, such as openai-gpt-5-release. Stories about the same event must have exactly the same name. If the event is in published_events, copy that name.
+- section: a newspaper section of one to three words, such as Science or Local Business.
+- event: a short lowercase name for the real event behind the story, such as city-library-reopening. Stories about the same event must have exactly the same name. If the event is in published_events, copy that name.
 
-Be demanding. Most days have few stories that deserve 7 or more, and some days have none. Judge the substance, not the enthusiasm of the title. A company blog that promotes its own product deserves a high score only when the news itself is important or the engineering lesson is useful.
+Be demanding. Most days have few stories that deserve 7 or more, and some days have none. Judge the substance, not the enthusiasm of the title. A company blog that promotes its own product deserves a high score only when the news itself is important or the reader can learn something useful from it.

@@ -1,0 +1,84 @@
+package config
+
+import (
+	"errors"
+	"fmt"
+	"net/url"
+	"os"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/BurntSushi/toml"
+	"github.com/joaovitorwoliveira/kindle-daily/internal/epub"
+	"github.com/joaovitorwoliveira/kindle-daily/internal/feed"
+)
+
+const (
+	longestName = 40
+	mostStories = 20
+	fewestWords = 100
+	mostWords   = 1500
+)
+
+type Newspaper struct {
+	Name       string        `toml:"name"`
+	MaxStories int           `toml:"max_stories"`
+	LeadWords  int           `toml:"lead_words"`
+	StoryWords int           `toml:"story_words"`
+	Sources    []feed.Source `toml:"sources"`
+}
+
+func Read(path string) (Newspaper, error) {
+	newspaper := Newspaper{MaxStories: 4, LeadWords: 650, StoryWords: 450}
+	details, err := toml.DecodeFile(path, &newspaper)
+	if errors.Is(err, os.ErrNotExist) {
+		return Newspaper{}, fmt.Errorf("no newspaper settings at %s: see \"Make it yours\" in the README", path)
+	}
+	if err != nil {
+		return Newspaper{}, fmt.Errorf("%s: %w", path, err)
+	}
+	problems := newspaper.problems()
+	for _, key := range details.Undecoded() {
+		problems = append(problems, fmt.Errorf("unknown setting %s", key))
+	}
+	if len(problems) > 0 {
+		return Newspaper{}, fmt.Errorf("%s has invalid settings:\n%w", path, errors.Join(problems...))
+	}
+	return newspaper, nil
+}
+
+func (n Newspaper) problems() []error {
+	var problems []error
+	report := func(valid bool, format string, args ...any) {
+		if !valid {
+			problems = append(problems, fmt.Errorf(format, args...))
+		}
+	}
+	report(isLabel(n.Name) && utf8.RuneCountInString(n.Name) <= longestName, "name must have 1 to %d characters in one line", longestName)
+	if err := epub.CheckName(n.Name); err != nil {
+		problems = append(problems, fmt.Errorf("name: %w", err))
+	}
+	report(n.MaxStories >= 1 && n.MaxStories <= mostStories, "max_stories must be from 1 to %d", mostStories)
+	report(n.StoryWords >= fewestWords && n.StoryWords <= mostWords, "story_words must be from %d to %d", fewestWords, mostWords)
+	report(n.LeadWords >= n.StoryWords && n.LeadWords <= mostWords, "lead_words must be from story_words to %d", mostWords)
+	report(len(n.Sources) > 0, "add at least one [[sources]]")
+	used := map[string]bool{}
+	for i, source := range n.Sources {
+		report(isLabel(source.Name), "source %d needs a name in one line", i+1)
+		report(!used[source.Name], "two sources have the name %q", source.Name)
+		used[source.Name] = true
+		report(isWebAddress(source.URL), "source %d needs a feed that starts with https:// or http://", i+1)
+	}
+	return problems
+}
+
+func isLabel(text string) bool {
+	unprintable := func(r rune) bool { return !unicode.IsPrint(r) }
+	return text != "" && strings.TrimSpace(text) == text && !strings.ContainsFunc(text, unprintable)
+}
+
+func isWebAddress(text string) bool {
+	address, err := url.Parse(text)
+	return err == nil && address.Host != "" && (address.Scheme == "https" || address.Scheme == "http")
+}

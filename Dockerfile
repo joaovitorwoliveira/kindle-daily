@@ -22,10 +22,12 @@ RUN apt-get update \
     && useradd --uid 65532 --no-create-home --home-dir /login reader \
     && install -d -o reader -g reader /data /editions /login /config
 COPY --from=programs /programs/ /usr/local/bin/
+COPY --chmod=644 config/newspaper.toml /config/newspaper.toml
 COPY --from=build /out/kindle-daily /usr/local/bin/kindle-daily
 ENV HOME=/login \
     KINDLE_DAILY_DB=/data/kindle-daily.db \
     KINDLE_DAILY_EDITIONS=/editions \
+    KINDLE_DAILY_CONFIG=/config/newspaper.toml \
     KINDLE_DAILY_PROFILE=/config/profile.md \
     AGY_CLI_FORCE_FILE_TOKEN_STORAGE=true \
     AGY_CLI_DISABLE_AUTO_UPDATE=true \

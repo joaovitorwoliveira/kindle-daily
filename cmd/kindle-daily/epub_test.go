@@ -94,7 +94,7 @@ func TestEditionHasChosenStoriesFromBestToWorst(t *testing.T) {
 	db := collectForEdition(t, "Good", "Rejected", "Tied", "Best")
 	saveCuration(t, db, map[string]int{"Good": 7, "Rejected": 3, "Tied": 7, "Best": 9})
 
-	assertContains(t, mustRun(t, "epub", db, nil), "the-morning-news-", "3 stories, 1 min read")
+	assertContains(t, mustRun(t, "epub", db, nil), "test-news-", "3 stories, 1 min read")
 	edition := onlyEdition(t, db)
 	content := readPages(t, edition)
 	assertContains(t, content, "Section Best", "Blog · 1 min read", `<p class="first">First of Best.</p>`, "<p>Second.</p>")
@@ -135,7 +135,7 @@ func TestNoFileWithoutChosenStories(t *testing.T) {
 }
 
 func TestEpubDoesNotAcceptDays(t *testing.T) {
-	err := run(t.Context(), []string{"epub", "-days", "3"}, testSettings("unused.db"), nil, nil, &strings.Builder{})
+	err := run(t.Context(), []string{"epub", "-days", "3"}, testSettings("unused.db"), nil, &strings.Builder{})
 	if err == nil || err.Error() != usage {
 		t.Errorf("got %v, want the usage", err)
 	}

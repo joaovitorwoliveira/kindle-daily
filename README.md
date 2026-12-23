@@ -1,10 +1,12 @@
 # kindle-daily
 
-A daily AI and engineering newspaper for Kindle, built in Go.
+A daily newspaper for Kindle about the subjects you choose, built in Go.
 
-It collects news from five feeds, fetches the full articles, and stores everything in SQLite. An AI model reads them with your profile in mind, chooses up to 4 stories a day, and summarizes them. The result is *The Morning News*: an EPUB with a cover for each day of the week, a front page, and one summary per story. It can email the edition to your Kindle, and the original links to you. It can do all of this by itself every morning.
+It collects news from the sites you list, fetches the full articles, and stores everything in SQLite. An AI model reads them with your profile in mind, chooses the best stories of the day, and summarizes them. The result is an EPUB with a cover for each day of the week, a front page, and one summary per story. It can email the edition to your Kindle, and the original links to you. It can do all of this by itself every morning.
 
 ![The cover, the front page, and a story](docs/preview.png)
+
+It comes ready for AI and engineering news. [Two files](#make-it-yours) turn it into a newspaper about fashion, football, or anything else.
 
 ## Run it
 
@@ -22,6 +24,42 @@ This downloads the news and lists it. To create an edition, set up the AI next.
 The first command builds the image, so it takes longer. After you update or change the code, run `docker compose build`.
 
 The database is in a Docker volume, so it stays when a container is removed. `docker compose down --volumes` deletes it.
+
+### Make it yours
+
+Two files in the `config` folder define your newspaper:
+
+| File | What it sets |
+| --- | --- |
+| `newspaper.toml` | The name, the number of stories, the length of the summaries, and the sources |
+| `profile.md` | What you like to read, in your own words. The AI chooses the stories and names the sections from it |
+
+This `newspaper.toml` makes a fashion newspaper:
+
+```toml
+name = "Fashion Daily"
+max_stories = 3
+lead_words = 300
+story_words = 200
+
+[[sources]]
+name = "Fashionista"
+feed = "https://fashionista.com/.rss/excerpt/"
+
+[[sources]]
+name = "WWD"
+feed = "https://wwd.com/feed/"
+```
+
+- Each source needs an RSS feed. To find one, search the web for the name of the site and "RSS". Atom feeds do not work yet.
+- `lead_words` is for the first story and `story_words` is for the others. Short articles get shorter summaries.
+- `max_stories`, `lead_words`, and `story_words` are optional. The defaults are 4, 650, and 450.
+- The name can have up to 40 characters, in the Latin or Cyrillic alphabet. The program draws it on the cover.
+- A mistake in the file, such as a misspelled setting, stops the program with a message that says what to fix.
+
+Run `collect` to test your sources: it shows a result for each one. If the daily job is already running, restart it with `docker compose restart` after you change `newspaper.toml`.
+
+Passwords and email addresses never go in these files. They go in `.env`, as explained below.
 
 ### Set up the AI
 
@@ -122,23 +160,20 @@ This uses its own database, separate from the one in Docker. For `curate`, insta
 ### Commands
 
 - `collect` downloads the feeds and saves stories from the last 7 days. When a feed has only a summary, it also fetches the original page and saves the article. If you run it again, it adds only what is new.
-- `curate` scores the stories from the day before the last collection, keeps up to 4 with a score of 7 or more, and summarizes them. It shows the reason for every choice. If you run it again, it reuses what is ready and retries only what failed. A change in your profile applies only to stories without a score.
+- `curate` scores the stories from the day before the last collection, keeps up to `max_stories` with a score of 7 or more, and summarizes them. It shows the reason for every choice. If you run it again, it reuses what is ready and retries only what failed. A change in your profile applies only to stories without a score.
 - `preview` reads the database and never uses the network.
-- `epub` creates `the-morning-news-YYYY-MM-DD.epub` with the stories that `curate` chose for the last collection, best first. It never uses the network or the AI. If no story was chosen, it creates no file. If you run it again, it replaces the file with the same date.
+- `epub` creates a file such as `the-morning-news-2026-12-23.epub`, named after your newspaper, with the stories that `curate` chose for the last collection, best first. It never uses the network or the AI. If no story was chosen, it creates no file. If you run it again, it replaces the file with the same date.
 - `send` emails the edition from the last collection. It does not need `epub` first. Each edition goes only once to the Kindle and once to your email, and a new run retries only what failed. `send -again` sends both again.
 - `daily` runs `collect`, `curate`, and `send`. It tries each step up to 3 times, 5 minutes apart. If some summaries still fail, it sends the stories that are ready.
 - `daily -at HH:MM` keeps running and does this every day at that time. It does not make up for a day when it was off at that time.
 - `-days N` changes the window of `collect`, `curate`, and `preview`. The default is 1 for `curate` and 7 for the others.
 - `KINDLE_DAILY_DB` sets the database path. The default is `kindle-daily.db` in the current directory. The Docker image already sets it to a file in the volume.
 - `KINDLE_DAILY_EDITIONS` sets the folder for the EPUB files. The default is `editions`.
+- `KINDLE_DAILY_CONFIG` sets the path of the newspaper settings. The default is `config/newspaper.toml`.
 - `KINDLE_DAILY_PROFILE` sets the path of the reader profile. The default is `config/profile.md`.
 - `KINDLE_DAILY_GEMINI_MODEL` and `KINDLE_DAILY_CLAUDE_MODEL` change the models. The defaults are `gemini-4-neon-medium` and `claude-sonnet-5-6`.
 
 `collect` exits with an error only when every source fails or the database cannot be written. A page that fails is reported and tried again in the next collections, up to 3 times in total.
-
-## Sources
-
-OpenAI News, the Google AI blog, the GitHub blog, Engineering at Meta, and The Decoder. The list is in `internal/feed/feed.go`.
 
 ## How it is organized
 
@@ -148,9 +183,10 @@ OpenAI News, the Google AI blog, the GitHub blog, Engineering at Meta, and The D
 | `internal/ai` | Asks Antigravity, then Claude Code if it fails |
 | `internal/article` | Extracts the article from a page with [go-readability](https://codeberg.org/readeck/go-readability) |
 | `internal/collect` | Runs up to 3 downloads at once and finds repeated links |
+| `internal/config` | Reads and checks `newspaper.toml` |
 | `internal/curate` | Chooses the stories and checks the summaries |
 | `internal/download` | Downloads a page or feed, up to 10 MB |
-| `internal/epub` | Writes the EPUB file with the covers and the design |
+| `internal/epub` | Writes the EPUB file and draws the name on the cover |
 | `internal/feed` | Reads RSS |
 | `internal/mail` | Writes the messages and sends them through SMTP |
 | `internal/mailtest` | A local mail server for the tests |
@@ -171,3 +207,7 @@ go test -race ./...
 The tests use invented feeds, pages, and AI answers, and a local mail server. They need no internet access and no subscription, and send no real email. The race detector needs a C compiler.
 
 To also check the EPUB with [EPUBCheck](https://github.com/w3c/epubcheck), which needs Java, set `EPUBCHECK_JAR` to the path of `epubcheck.jar`. CI always does this.
+
+## Font
+
+The cover uses [Playfair Display](https://github.com/clauseggers/Playfair), under the [SIL Open Font License](internal/epub/assets/fonts/OFL.txt).

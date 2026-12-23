@@ -17,7 +17,6 @@ import (
 
 const (
 	minScore     = 7
-	maxStories   = 4
 	previewWords = 300
 )
 
