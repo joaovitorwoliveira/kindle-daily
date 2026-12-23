@@ -45,7 +45,7 @@ This uses its own database, separate from the one in Docker.
 
 ## Sources
 
-OpenAI News, the Google AI blog, the GitHub blog, and Engineering at Meta. The list is in `internal/feed/feed.go`.
+OpenAI News, the Google AI blog, the GitHub blog, Engineering at Meta, and The Decoder. The list is in `internal/feed/feed.go`.
 
 ## How it is organized
 
