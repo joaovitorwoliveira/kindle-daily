@@ -21,6 +21,71 @@ Every step saves its work in a SQLite database. If something fails, the next run
 
 To change the drawing, open [`how-it-works.excalidraw`](docs/how-it-works.excalidraw) in [Excalidraw](https://excalidraw.com) and export it again as PNG.
 
+## Set it up with an AI agent
+
+You can ask a coding agent, such as Claude Code, to set up your newspaper. Give it the link to this repository and say: "Set up this newspaper for me. Follow the instructions for agents in the README."
+
+<details>
+<summary><strong>Instructions for agents</strong></summary>
+
+Your goal is a newspaper about what this person likes, running every morning on their computer or server. Do the work yourself and ask only what you cannot find out.
+
+**Rules**
+
+- Never ask for a password, token, or authorization code in the chat. The person types them in their own terminal or in `.env`.
+- Do not print `.env`. `docker compose config` also shows its values. To see which settings exist, run `cut -d= -f1 .env`.
+- Never commit `.env`, `config/profile.md`, or a database.
+- `send` and `daily` send real emails. Ask before the first one.
+- `docker compose down --volumes` deletes the news and the AI login. Do not run it unless the person asks for that.
+
+**1. Ask the person**
+
+- What do you want to read about? What is interesting only when it is big news? What do you never want to see?
+- Which sites or blogs do you already like?
+- What is the name of the newspaper? How many minutes do you want to read each day?
+- Do you have a paid Google AI plan, a paid Claude plan, or both? One is enough.
+- Where will it run? The computer must be on at the time of the edition.
+- What time do you want to read it, and in which time zone?
+
+**2. Clone and check**
+
+Check that Git and Docker with Compose work on the computer that will run it. Then clone the repository and run `docker compose build`.
+
+**3. Write the two files**
+
+- `config/newspaper.toml`: set the name and the sources. Find the RSS feed of each site and suggest others that match the answers. Atom feeds do not work. About 230 words take one minute to read, so choose `max_stories`, `lead_words`, and `story_words` to fit the reading time.
+- `config/profile.md`: copy `config/profile.example.md` and rewrite it with the answers. Show it to the person.
+
+Run `docker compose run --rm kindle-daily collect`. Replace any source that fails, then run it again.
+
+**4. Set up the AI**
+
+Follow [Set up the AI](#set-up-the-ai). The person runs the sign-in commands in their own terminal, because they are interactive. For Antigravity, this shows if it worked:
+
+```sh
+docker compose run --rm --entrypoint agy kindle-daily login --status
+```
+
+**5. Create a first edition**
+
+Run `curate`, then `epub`. Show the person which stories were chosen and why, and where the file is in `editions`. Adjust the sources and the profile if they do not like the result. A new profile applies only to stories without a score.
+
+**6. Set up the email**
+
+Follow [Set up the email](#set-up-the-email). The person creates the app password, approves the sender at Amazon, and fills in `.env`. Create the file for them with empty values, and run `chmod 600 .env`. After they agree, run `send` and ask if the newspaper reached the Kindle.
+
+**7. Turn it on**
+
+Set `TZ` and `KINDLE_DAILY_TIME` in `.env`, about 15 minutes before the reading time. Run `docker compose up -d`, then `docker compose logs`. Check that "Next edition" shows the right day, time, and time zone.
+
+On a server, do every step there. Copying only the code leaves behind the login, `.env`, and `config/profile.md`. The program opens no ports, so it needs no domain or firewall rule. Check that Docker starts with the server.
+
+**8. Report**
+
+Tell the person the time of the next edition, the sources, how to see the logs, how to stop it, and anything you could not test.
+
+</details>
+
 ## Run it
 
 You need Git and Docker with Compose. You do not need Go.
