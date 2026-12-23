@@ -23,15 +23,21 @@ func parse(response download.Response) ([]Item, error) {
 	if err != nil {
 		return nil, fmt.Errorf("parse feed: %w", err)
 	}
-	switch root.Name.Local {
-	case "rss":
+	switch {
+	case root.Name.Local == "rss":
 		var doc rssDocument
 		if err := decoder.DecodeElement(&doc, &root); err != nil {
 			return nil, fmt.Errorf("parse RSS: %w", err)
 		}
 		return doc.items(), nil
+	case root.Name == atomRoot:
+		var doc atomDocument
+		if err := decoder.DecodeElement(&doc, &root); err != nil {
+			return nil, fmt.Errorf("parse Atom: %w", err)
+		}
+		return doc.items(response.URL), nil
 	default:
-		return nil, fmt.Errorf("not an RSS feed: the page starts with <%s>", root.Name.Local)
+		return nil, fmt.Errorf("not an RSS or Atom feed: the page starts with <%s>", root.Name.Local)
 	}
 }
 

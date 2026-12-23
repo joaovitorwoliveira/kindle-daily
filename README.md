@@ -55,7 +55,7 @@ Check that Git and Docker with Compose work on the computer that will run it. Th
 
 **3. Write the two files**
 
-- `config/newspaper.toml`: set the name and the sources. Find the RSS feed of each site and suggest others that match the answers. Atom feeds do not work. About 230 words take one minute to read, so choose `max_stories`, `lead_words`, and `story_words` to fit the reading time.
+- `config/newspaper.toml`: set the name and the sources. Find the RSS or Atom feed of each site and suggest others that match the answers. About 230 words take one minute to read, so choose `max_stories`, `lead_words`, and `story_words` to fit the reading time.
 - `config/profile.md`: copy `config/profile.example.md` and rewrite it with the answers. Show it to the person.
 
 Run `docker compose run --rm kindle-daily collect`. Replace any source that fails, then run it again.
@@ -131,7 +131,7 @@ name = "WWD"
 feed = "https://wwd.com/feed/"
 ```
 
-- Each source needs an RSS feed. To find one, search the web for the name of the site and "RSS". Atom feeds do not work yet.
+- Each source needs an RSS or Atom feed. To find one, search the web for the name of the site and "RSS".
 - `lead_words` is for the first story and `story_words` is for the others. Short articles get shorter summaries.
 - `max_stories`, `lead_words`, and `story_words` are optional. The defaults are 4, 650, and 450.
 - The name can have up to 40 characters, in the Latin or Cyrillic alphabet. The program draws it on the cover.
@@ -291,7 +291,7 @@ To change only the name, edit `newspaper.toml`. Other changes need a new build: 
 | `internal/curate` | Chooses the stories and checks the summaries |
 | `internal/download` | Downloads a page or feed, up to 10 MB |
 | `internal/epub` | Writes the EPUB file and draws the name on the cover |
-| `internal/feed` | Reads RSS |
+| `internal/feed` | Reads RSS and Atom |
 | `internal/mail` | Writes the messages and sends them through SMTP |
 | `internal/mailtest` | A local mail server for the tests |
 | `internal/schedule` | Waits for the time of day and retries failed steps |
