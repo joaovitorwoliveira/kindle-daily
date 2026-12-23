@@ -12,7 +12,7 @@ import (
 	"github.com/joaovitorwoliveira/kindle-daily/internal/schedule"
 )
 
-const usage = "usage: kindle-daily <collect|curate|preview> [-days N] | kindle-daily epub | kindle-daily send [-again] | kindle-daily daily [-at HH:MM]"
+const usage = "usage: kindle-daily <collect|curate|preview> [-days N] | kindle-daily ai | kindle-daily epub | kindle-daily send [-again] | kindle-daily daily [-at HH:MM]"
 
 type settings struct {
 	newspaper config.Newspaper
@@ -28,6 +28,8 @@ func run(ctx context.Context, args []string, settings settings, newModel func() 
 		return errors.New(usage)
 	}
 	switch {
+	case args[0] == "ai" && len(args) == 1:
+		return listAI(settings.newspaper.AI, out)
 	case args[0] == "epub" && len(args) == 1:
 		return createEdition(ctx, settings, out)
 	case args[0] == "send" && len(args) == 1:
