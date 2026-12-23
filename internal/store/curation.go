@@ -38,8 +38,9 @@ type EditionStory struct {
 	Section  string
 	Headline string
 	Deck     string
-	Source   string
 	Body     string
+	Source   string
+	URL      string
 }
 
 func (s *Store) Candidates(ctx context.Context, cutoff time.Time, edition string) ([]Candidate, error) {
@@ -153,14 +154,14 @@ func (s *Store) SaveSummary(ctx context.Context, edition string, m Summary) erro
 
 func (s *Store) EditionStories(ctx context.Context, edition string) ([]EditionStory, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT r.section, m.headline, m.deck, m.body, (
-			SELECT source FROM occurrences WHERE item_id = m.item_id ORDER BY text_kind = ? DESC, id LIMIT 1
+		SELECT r.section, m.headline, m.deck, m.body, o.source, o.url
+		FROM summaries m JOIN reviews r USING (edition, item_id) JOIN occurrences o ON o.id = (
+			SELECT id FROM occurrences WHERE item_id = m.item_id ORDER BY text_kind = ? DESC, id LIMIT 1
 		)
-		FROM summaries m JOIN reviews r USING (edition, item_id)
 		WHERE edition = ?
 		ORDER BY r.score DESC, (
 			SELECT MAX(COALESCE(published_at, collected_at)) FROM occurrences WHERE item_id = m.item_id
-		) DESC, item_id`, feed.TextFull, edition)
+		) DESC, m.item_id`, feed.TextFull, edition)
 	if err != nil {
 		return nil, err
 	}
@@ -168,7 +169,7 @@ func (s *Store) EditionStories(ctx context.Context, edition string) ([]EditionSt
 	var stories []EditionStory
 	for rows.Next() {
 		var story EditionStory
-		if err := rows.Scan(&story.Section, &story.Headline, &story.Deck, &story.Body, &story.Source); err != nil {
+		if err := rows.Scan(&story.Section, &story.Headline, &story.Deck, &story.Body, &story.Source, &story.URL); err != nil {
 			return nil, err
 		}
 		stories = append(stories, story)
