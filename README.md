@@ -2,7 +2,7 @@
 
 A daily AI and engineering newspaper for Kindle, built in Go.
 
-It collects news from five feeds, fetches the full articles, and stores everything in SQLite. An AI model reads them with your profile in mind, chooses up to 4 stories a day, and summarizes them. The result is *The Morning News*: an EPUB with a cover for each day of the week, a front page, and one summary per story.
+It collects news from five feeds, fetches the full articles, and stores everything in SQLite. An AI model reads them with your profile in mind, chooses up to 4 stories a day, and summarizes them. The result is *The Morning News*: an EPUB with a cover for each day of the week, a front page, and one summary per story. It can email the edition to your Kindle, and the original links to you.
 
 ![The cover, the front page, and a story](docs/preview.png)
 
@@ -56,6 +56,32 @@ The edition appears in the `editions` folder. You can send it to your Kindle wit
 
 The article texts and your profile are sent to Google or Anthropic. Check the privacy settings of your account and the terms of each program. Each run counts toward the limits of your plan. The program does not pass paid API keys to them and turns off the use of Google AI credits.
 
+### Set up the email
+
+`send` emails the EPUB to your Kindle, and the headlines with links to the original articles to you. These steps use Gmail. Another provider works if it supports STARTTLS and a password: set `KINDLE_DAILY_SMTP_SERVER` to its `host:port`.
+
+1. Turn on 2-Step Verification in your Google account, then create an [app password](https://support.google.com/mail/answer/185833). It gives access to your mail, so keep it private. You can revoke it at any time.
+
+2. In your Amazon account, open **Manage Your Content and Devices**, then **Preferences**, then **Personal Document Settings**. Copy the email address of your Kindle, and add your Gmail address to the approved senders.
+
+3. Add these lines to the `.env` file, which Git ignores:
+
+   ```sh
+   KINDLE_DAILY_SMTP_ADDRESS=you@gmail.com
+   KINDLE_DAILY_SMTP_PASSWORD=your-app-password
+   KINDLE_DAILY_KINDLE_ADDRESS=your-kindle@kindle.com
+   ```
+
+   The links go to the same Gmail address. To use another one, set `KINDLE_DAILY_READER_ADDRESS`.
+
+4. Send the edition.
+
+   ```sh
+   docker compose run --rm kindle-daily send
+   ```
+
+"Sent" means that your email provider accepted the message. If the edition does not reach the Kindle, look for an email from Amazon, which may ask you to confirm the sender.
+
 ### Run it with Go
 
 With Go 1.27.5 or later, you can run it without Docker:
@@ -66,7 +92,7 @@ go run ./cmd/kindle-daily curate
 go run ./cmd/kindle-daily epub
 ```
 
-This uses its own database, separate from the one in Docker. For `curate`, install `agy` or `claude` and sign in on your computer.
+This uses its own database, separate from the one in Docker. For `curate`, install `agy` or `claude` and sign in on your computer. Only Docker Compose reads the `.env` file, so for `send` set the variables in your shell.
 
 ### Commands
 
@@ -74,6 +100,7 @@ This uses its own database, separate from the one in Docker. For `curate`, insta
 - `curate` scores the stories from the day before the last collection, keeps up to 4 with a score of 7 or more, and summarizes them. It shows the reason for every choice. If you run it again, it reuses what is ready and retries only what failed. A change in your profile applies only to stories without a score.
 - `preview` reads the database and never uses the network.
 - `epub` creates `the-morning-news-YYYY-MM-DD.epub` with the stories that `curate` chose for the last collection, best first. It never uses the network or the AI. If no story was chosen, it creates no file. If you run it again, it replaces the file with the same date.
+- `send` emails the edition from the last collection. It does not need `epub` first. Each edition goes only once to the Kindle and once to your email, and a new run retries only what failed. `send -again` sends both again.
 - `-days N` changes the window of `collect`, `curate`, and `preview`. The default is 1 for `curate` and 7 for the others.
 - `KINDLE_DAILY_DB` sets the database path. The default is `kindle-daily.db` in the current directory. The Docker image already sets it to a file in the volume.
 - `KINDLE_DAILY_EDITIONS` sets the folder for the EPUB files. The default is `editions`.
@@ -98,9 +125,11 @@ OpenAI News, the Google AI blog, the GitHub blog, Engineering at Meta, and The D
 | `internal/download` | Downloads a page or feed, up to 10 MB |
 | `internal/epub` | Writes the EPUB file with the covers and the design |
 | `internal/feed` | Reads RSS |
+| `internal/mail` | Writes the messages and sends them through SMTP |
+| `internal/mailtest` | A local mail server for the tests |
 | `internal/store` | Saves and queries SQLite |
 
-A story is one row in `items`, identified by its normalized link. Each source that carried it is a row in `occurrences`, with the original title, link, and text. The outcome of each feed download is a row in `fetches`. Each fetched page is a row in `articles`, with the clean HTML of the article, or the reason it is missing. The score and reason for each story are in `reviews`, and the finished texts are in `summaries`.
+A story is one row in `items`, identified by its normalized link. Each source that carried it is a row in `occurrences`, with the original title, link, and text. The outcome of each feed download is a row in `fetches`. Each fetched page is a row in `articles`, with the clean HTML of the article, or the reason it is missing. The score and reason for each story are in `reviews`, and the finished texts are in `summaries`. Each successful email is a row in `deliveries`.
 
 Each story has a label for the text its feed provides: `empty`, `headline` (1 to 99 words), or `full` (100 words or more).
 
@@ -111,6 +140,6 @@ go vet ./...
 go test -race ./...
 ```
 
-The tests use invented feeds, pages, and AI answers. They need no internet access and no subscription. The race detector needs a C compiler.
+The tests use invented feeds, pages, and AI answers, and a local mail server. They need no internet access and no subscription, and send no real email. The race detector needs a C compiler.
 
 To also check the EPUB with [EPUBCheck](https://github.com/w3c/epubcheck), which needs Java, set `EPUBCHECK_JAR` to the path of `epubcheck.jar`. CI always does this.

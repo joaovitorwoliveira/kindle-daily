@@ -13,32 +13,42 @@ import (
 	"github.com/joaovitorwoliveira/kindle-daily/internal/store"
 )
 
-func createEdition(ctx context.Context, paths paths, out io.Writer) error {
-	db, err := openCollected(ctx, paths.db)
+const noStories = "No stories were chosen for %s, so there is no edition. If you have not run \"kindle-daily curate\" for this collection, run it first.\n"
+
+func createEdition(ctx context.Context, settings settings, out io.Writer) error {
+	db, err := openCollected(ctx, settings.db)
 	if err != nil {
 		return err
 	}
 	defer db.Close()
-	runAt, _, err := db.LatestRun(ctx)
-	if err != nil {
-		return err
-	}
-	date := runAt.Format(time.DateOnly)
-	stories, err := db.EditionStories(ctx, date)
+	runAt, stories, err := latestEdition(ctx, db)
 	if err != nil {
 		return err
 	}
 	if len(stories) == 0 {
-		fmt.Fprintf(out, "No stories were chosen for %s, so no file was created. If you have not run \"kindle-daily curate\" for this collection, run it first.\n", date)
+		fmt.Fprintf(out, noStories, runAt.Format(time.DateOnly))
 		return nil
 	}
 	book := newBook(runAt, stories)
-	path := filepath.Join(paths.editions, "the-morning-news-"+date+".epub")
+	path := filepath.Join(settings.editions, editionFile(runAt))
 	if err := saveBook(path, book); err != nil {
 		return fmt.Errorf("save edition: %w", err)
 	}
 	fmt.Fprintf(out, "%s: %d stories, %d min read\n", path, len(book.Stories), book.Minutes())
 	return nil
+}
+
+func latestEdition(ctx context.Context, db *store.Store) (time.Time, []store.EditionStory, error) {
+	runAt, _, err := db.LatestRun(ctx)
+	if err != nil {
+		return time.Time{}, nil, err
+	}
+	stories, err := db.EditionStories(ctx, runAt.Format(time.DateOnly))
+	return runAt, stories, err
+}
+
+func editionFile(runAt time.Time) string {
+	return "the-morning-news-" + runAt.Format(time.DateOnly) + ".epub"
 }
 
 func newBook(runAt time.Time, stories []store.EditionStory) epub.Book {

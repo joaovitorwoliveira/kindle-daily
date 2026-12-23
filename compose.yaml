@@ -4,6 +4,11 @@ services:
     user: "0:0"
     environment:
       - CLAUDE_CODE_OAUTH_TOKEN
+      - KINDLE_DAILY_SMTP_SERVER
+      - KINDLE_DAILY_SMTP_ADDRESS
+      - KINDLE_DAILY_SMTP_PASSWORD
+      - KINDLE_DAILY_KINDLE_ADDRESS
+      - KINDLE_DAILY_READER_ADDRESS
     volumes:
       - data:/data
       - login:/login

@@ -62,3 +62,10 @@ CREATE TABLE IF NOT EXISTS summaries (
     model    TEXT NOT NULL,
     tokens   INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS deliveries (
+    edition TEXT NOT NULL,
+    target  TEXT NOT NULL CHECK (target IN ('kindle', 'email')),
+    sent_at TEXT NOT NULL,
+    PRIMARY KEY (edition, target)
+);

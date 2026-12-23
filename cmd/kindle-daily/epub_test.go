@@ -36,14 +36,14 @@ func readPages(t *testing.T, path string) string {
 
 func onlyEdition(t *testing.T, db string) string {
 	t.Helper()
-	files, err := os.ReadDir(testPaths(db).editions)
+	files, err := os.ReadDir(testSettings(db).editions)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(files) != 1 || !strings.HasSuffix(files[0].Name(), ".epub") {
 		t.Fatalf("got files %v, want one edition", files)
 	}
-	return filepath.Join(testPaths(db).editions, files[0].Name())
+	return filepath.Join(testSettings(db).editions, files[0].Name())
 }
 
 func collectForEdition(t *testing.T, titles ...string) string {
@@ -125,7 +125,7 @@ func TestNoFileWithoutChosenStories(t *testing.T) {
 	db := collectForEdition(t, "Weak")
 	for _, step := range []string{"before curate", "after curate"} {
 		assertContains(t, mustRun(t, "epub", db, nil), "No stories were chosen", "kindle-daily curate")
-		if _, err := os.Stat(testPaths(db).editions); !os.IsNotExist(err) {
+		if _, err := os.Stat(testSettings(db).editions); !os.IsNotExist(err) {
 			t.Errorf("%s: editions folder was created: %v", step, err)
 		}
 		if step == "before curate" {
@@ -135,7 +135,7 @@ func TestNoFileWithoutChosenStories(t *testing.T) {
 }
 
 func TestEpubDoesNotAcceptDays(t *testing.T) {
-	err := run(t.Context(), []string{"epub", "-days", "3"}, testPaths("unused.db"), nil, nil, &strings.Builder{})
+	err := run(t.Context(), []string{"epub", "-days", "3"}, testSettings("unused.db"), nil, nil, &strings.Builder{})
 	if err == nil || err.Error() != usage {
 		t.Errorf("got %v, want the usage", err)
 	}
