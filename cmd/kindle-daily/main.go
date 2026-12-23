@@ -27,14 +27,17 @@ func main() {
 			reader:   envOr("KINDLE_DAILY_READER_ADDRESS", os.Getenv("KINDLE_DAILY_SMTP_ADDRESS")),
 		},
 	}
-	model := ai.NewFallback(
-		ai.Antigravity{Model: envOr("KINDLE_DAILY_GEMINI_MODEL", "gemini-4-neon-medium")},
-		ai.Claude{Model: envOr("KINDLE_DAILY_CLAUDE_MODEL", "claude-sonnet-5-6")},
-	)
-	if err := run(ctx, os.Args[1:], settings, feed.Sources, model, os.Stdout); err != nil {
+	if err := run(ctx, os.Args[1:], settings, feed.Sources, newModel, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(1)
 	}
+}
+
+func newModel() ai.Model {
+	return ai.NewFallback(
+		ai.Antigravity{Model: envOr("KINDLE_DAILY_GEMINI_MODEL", "gemini-4-neon-medium")},
+		ai.Claude{Model: envOr("KINDLE_DAILY_CLAUDE_MODEL", "claude-sonnet-5-6")},
+	)
 }
 
 func envOr(name, fallback string) string {

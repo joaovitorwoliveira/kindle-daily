@@ -20,7 +20,7 @@ type settings struct {
 	mail     mailSettings
 }
 
-func run(ctx context.Context, args []string, settings settings, sources []feed.Source, model ai.Model, out io.Writer) error {
+func run(ctx context.Context, args []string, settings settings, sources []feed.Source, newModel func() ai.Model, out io.Writer) error {
 	if len(args) == 0 {
 		return errors.New(usage)
 	}
@@ -48,7 +48,7 @@ func run(ctx context.Context, args []string, settings settings, sources []feed.S
 	case "collect":
 		return collectNews(ctx, settings.db, sources, window, out)
 	case "curate":
-		return curateNews(ctx, settings, model, window, out)
+		return curateNews(ctx, settings, newModel(), window, out)
 	case "preview":
 		return previewNews(ctx, settings.db, sources, window, out)
 	default:
