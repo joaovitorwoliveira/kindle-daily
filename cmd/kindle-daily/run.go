@@ -12,7 +12,7 @@ import (
 	"github.com/joaovitorwoliveira/kindle-daily/internal/schedule"
 )
 
-const usage = "usage: kindle-daily <collect|curate|preview> [-days N] | kindle-daily epub | kindle-daily send [-again] | kindle-daily daily"
+const usage = "usage: kindle-daily <collect|curate|preview> [-days N] | kindle-daily epub | kindle-daily send [-again] | kindle-daily daily [-at HH:MM]"
 
 type settings struct {
 	db       string
@@ -35,6 +35,8 @@ func run(ctx context.Context, args []string, settings settings, sources []feed.S
 		return sendEdition(ctx, settings, true, out)
 	case args[0] == "daily" && len(args) == 1:
 		return publishToday(ctx, settings, sources, newModel, out)
+	case args[0] == "daily" && len(args) == 3 && args[1] == "-at":
+		return publishEveryDay(ctx, args[2], settings, sources, newModel, out)
 	}
 	defaultWindow := collectWindow
 	if args[0] == "curate" {

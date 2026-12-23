@@ -133,3 +133,23 @@ func TestDailyChecksTheSettingsBeforeCollecting(t *testing.T) {
 		t.Errorf("got %v and output %q", err, out.String())
 	}
 }
+
+func TestScheduledDailyChecksTheTimeAndStopsCleanly(t *testing.T) {
+	settings := dailySettings(t, "")
+	err := run(t.Context(), []string{"daily", "-at", "7am"}, settings, nil, noModel, &strings.Builder{})
+	if err == nil || !strings.Contains(err.Error(), "HH:MM") {
+		t.Errorf("got %v", err)
+	}
+
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	inTwoHours := time.Now().Add(2 * time.Hour).Format("15:04")
+	var out strings.Builder
+	if err := run(ctx, []string{"daily", "-at", inTwoHours}, settings, nil, noModel, &out); err != nil {
+		t.Errorf("got %v when stopped", err)
+	}
+	assertContains(t, out.String(), "Next edition: ", " at "+inTwoHours)
+	if strings.Contains(out.String(), "collect") {
+		t.Errorf("published before the time:\n%s", out.String())
+	}
+}

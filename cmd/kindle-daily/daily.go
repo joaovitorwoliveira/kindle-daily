@@ -9,6 +9,7 @@ import (
 
 	"github.com/joaovitorwoliveira/kindle-daily/internal/ai"
 	"github.com/joaovitorwoliveira/kindle-daily/internal/feed"
+	"github.com/joaovitorwoliveira/kindle-daily/internal/schedule"
 )
 
 const (
@@ -17,10 +18,7 @@ const (
 )
 
 func publishToday(ctx context.Context, settings settings, sources []feed.Source, newModel func() ai.Model, out io.Writer) error {
-	if err := settings.mail.check(); err != nil {
-		return err
-	}
-	if _, err := readProfile(settings.profile); err != nil {
+	if err := checkDaily(settings); err != nil {
 		return err
 	}
 	step := func(name string, action func() error) error {
@@ -43,4 +41,32 @@ func publishToday(ctx context.Context, settings settings, sources []feed.Source,
 	}
 	sendErr := step("send", func() error { return sendEdition(ctx, settings, false, out) })
 	return errors.Join(curateErr, sendErr)
+}
+
+func publishEveryDay(ctx context.Context, clockText string, settings settings, sources []feed.Source, newModel func() ai.Model, out io.Writer) error {
+	at, err := schedule.ParseClock(clockText)
+	if err != nil {
+		return err
+	}
+	if err := checkDaily(settings); err != nil {
+		return err
+	}
+	schedule.Daily(ctx, at,
+		func(next time.Time) {
+			fmt.Fprintf(out, "Next edition: %s\n", next.Format("Monday, January 2 at 15:04 (MST -07:00)"))
+		},
+		func(ctx context.Context) {
+			if err := publishToday(ctx, settings, sources, newModel, out); err != nil {
+				fmt.Fprintln(out, "error:", err)
+			}
+		})
+	return nil
+}
+
+func checkDaily(settings settings) error {
+	if err := settings.mail.check(); err != nil {
+		return err
+	}
+	_, err := readProfile(settings.profile)
+	return err
 }
