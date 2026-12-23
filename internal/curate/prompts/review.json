@@ -1,0 +1,20 @@
+{
+  "type": "object",
+  "properties": {
+    "reviews": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer"},
+          "score": {"type": "integer"},
+          "reason": {"type": "string"},
+          "section": {"type": "string"},
+          "event": {"type": "string"}
+        },
+        "required": ["id", "score", "reason", "section", "event"]
+      }
+    }
+  },
+  "required": ["reviews"]
+}

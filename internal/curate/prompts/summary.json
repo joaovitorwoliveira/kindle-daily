@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "properties": {
+    "headline": {"type": "string"},
+    "deck": {"type": "string"},
+    "paragraphs": {"type": "array", "items": {"type": "string"}}
+  },
+  "required": ["headline", "deck", "paragraphs"]
+}

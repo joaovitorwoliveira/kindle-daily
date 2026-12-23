@@ -2,9 +2,14 @@ services:
   kindle-daily:
     build: .
     user: "0:0"
+    environment:
+      - CLAUDE_CODE_OAUTH_TOKEN
     volumes:
       - data:/data
+      - login:/login
+      - ./config:/config:ro
       - ./editions:/editions
 
 volumes:
   data:
+  login:

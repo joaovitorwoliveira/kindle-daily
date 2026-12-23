@@ -40,3 +40,25 @@ CREATE TABLE IF NOT EXISTS articles (
     CHECK ((status = 'saved') = (html IS NOT NULL)),
     CHECK ((status = 'failed') = (error IS NOT NULL))
 );
+
+CREATE TABLE IF NOT EXISTS reviews (
+    edition TEXT NOT NULL,
+    item_id INTEGER NOT NULL REFERENCES items (id),
+    score   INTEGER NOT NULL CHECK (score BETWEEN 0 AND 10),
+    reason  TEXT NOT NULL,
+    section TEXT NOT NULL,
+    event   TEXT NOT NULL,
+    model   TEXT NOT NULL,
+    PRIMARY KEY (edition, item_id)
+);
+
+CREATE TABLE IF NOT EXISTS summaries (
+    item_id  INTEGER PRIMARY KEY REFERENCES items (id),
+    edition  TEXT NOT NULL,
+    headline TEXT NOT NULL,
+    deck     TEXT NOT NULL,
+    body     TEXT NOT NULL,
+    words    INTEGER NOT NULL,
+    model    TEXT NOT NULL,
+    tokens   INTEGER NOT NULL
+);

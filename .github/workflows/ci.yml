@@ -51,5 +51,7 @@ jobs:
             echo "collect must fail without internet"
             exit 1
           fi
+          docker compose run --rm --entrypoint agy kindle-daily --version
+          docker compose run --rm --entrypoint claude kindle-daily --version
           offline preview | tee "$RUNNER_TEMP/preview.txt"
           grep -q "Last collection:" "$RUNNER_TEMP/preview.txt"

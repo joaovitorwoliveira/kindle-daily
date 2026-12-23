@@ -1,0 +1,144 @@
+package store
+
+import (
+	"context"
+	"time"
+
+	"github.com/joaovitorwoliveira/kindle-daily/internal/feed"
+)
+
+type Candidate struct {
+	ItemID int64
+	Source string
+	Title  string
+	URL    string
+	HTML   string
+}
+
+type Review struct {
+	ItemID  int64
+	Score   int
+	Reason  string
+	Section string
+	Event   string
+	Model   string
+}
+
+type Summary struct {
+	ItemID   int64
+	Headline string
+	Deck     string
+	Body     string
+	Words    int
+	Model    string
+	Tokens   int
+}
+
+func (s *Store) Candidates(ctx context.Context, cutoff time.Time, edition string) ([]Candidate, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		WITH recent AS (
+			SELECT item_id, MAX(COALESCE(published_at, collected_at)) AS latest
+			FROM occurrences GROUP BY item_id
+		)
+		SELECT o.item_id, o.source, o.title, o.url,
+			CASE WHEN o.text_kind = ?1 THEN o.text ELSE COALESCE(a.html, '') END
+		FROM recent r JOIN occurrences o ON o.id = (
+			SELECT id FROM occurrences WHERE item_id = r.item_id ORDER BY text_kind = ?1 DESC, id LIMIT 1
+		) LEFT JOIN articles a ON a.item_id = o.item_id
+		WHERE r.latest >= ?2
+			AND NOT EXISTS (SELECT 1 FROM summaries s WHERE s.item_id = o.item_id AND s.edition <> ?3)
+		ORDER BY r.latest DESC, o.item_id`, feed.TextFull, formatTime(cutoff), edition)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var candidates []Candidate
+	for rows.Next() {
+		var c Candidate
+		if err := rows.Scan(&c.ItemID, &c.Source, &c.Title, &c.URL, &c.HTML); err != nil {
+			return nil, err
+		}
+		candidates = append(candidates, c)
+	}
+	return candidates, rows.Err()
+}
+
+func (s *Store) PublishedEvents(ctx context.Context, from, to string) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT DISTINCT event FROM reviews JOIN summaries USING (edition, item_id)
+		WHERE edition BETWEEN ? AND ? ORDER BY event`, from, to)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	events := []string{}
+	for rows.Next() {
+		var event string
+		if err := rows.Scan(&event); err != nil {
+			return nil, err
+		}
+		events = append(events, event)
+	}
+	return events, rows.Err()
+}
+
+func (s *Store) Reviews(ctx context.Context, edition string) (map[int64]Review, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT item_id, score, reason, section, event, model FROM reviews WHERE edition = ?`, edition)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	reviews := map[int64]Review{}
+	for rows.Next() {
+		var r Review
+		if err := rows.Scan(&r.ItemID, &r.Score, &r.Reason, &r.Section, &r.Event, &r.Model); err != nil {
+			return nil, err
+		}
+		reviews[r.ItemID] = r
+	}
+	return reviews, rows.Err()
+}
+
+func (s *Store) SaveReviews(ctx context.Context, edition string, reviews []Review) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, r := range reviews {
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO reviews (edition, item_id, score, reason, section, event, model)
+			VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			edition, r.ItemID, r.Score, r.Reason, r.Section, r.Event, r.Model); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func (s *Store) Summaries(ctx context.Context, edition string) (map[int64]Summary, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT item_id, headline, deck, body, words, model, tokens FROM summaries WHERE edition = ?`, edition)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	summaries := map[int64]Summary{}
+	for rows.Next() {
+		var m Summary
+		if err := rows.Scan(&m.ItemID, &m.Headline, &m.Deck, &m.Body, &m.Words, &m.Model, &m.Tokens); err != nil {
+			return nil, err
+		}
+		summaries[m.ItemID] = m
+	}
+	return summaries, rows.Err()
+}
+
+func (s *Store) SaveSummary(ctx context.Context, edition string, m Summary) error {
+	_, err := s.db.ExecContext(ctx, `
+		INSERT INTO summaries (item_id, edition, headline, deck, body, words, model, tokens)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		m.ItemID, edition, m.Headline, m.Deck, m.Body, m.Words, m.Model, m.Tokens)
+	return err
+}
