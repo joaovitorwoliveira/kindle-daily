@@ -19,6 +19,7 @@ import (
 
 func sampleBook() Book {
 	return Book{
+		Name:        "Fast & Curious",
 		CollectedAt: time.Date(2026, 12, 22, 9, 30, 0, 0, time.UTC),
 		Stories: []Story{
 			{Section: "R&D <Lab>", Headline: `Fast & "safe" <script> 🚀`, Deck: "Less <b>noise</b>.", Source: "Q&A Blog", Paragraphs: []string{"One < two.", "It's \x00\x0bdone. See https://news.example/a."}},

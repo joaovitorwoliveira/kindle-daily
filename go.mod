@@ -5,6 +5,7 @@ go 1.27.5
 require (
 	codeberg.org/readeck/go-readability/v2 v2.1.3
 	github.com/BurntSushi/toml v1.6.0
+	golang.org/x/image v0.49.0
 	modernc.org/sqlite v1.64.0
 )
 

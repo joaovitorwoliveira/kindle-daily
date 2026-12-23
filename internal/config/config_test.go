@@ -45,6 +45,7 @@ func TestInvalidSettingsAreExplained(t *testing.T) {
 		"no name":            {source, "name must have"},
 		"long name":          {"name = \"" + strings.Repeat("a", 41) + "\"\n" + source, "name must have"},
 		"name in two lines":  {"name = \"News\\nToday\"\n" + source, "name must have"},
+		"unknown letters":    {"name = \"朝刊\"\n" + source, "cover font"},
 		"no stories":         {name + "max_stories = 0\n" + source, "max_stories must be"},
 		"short summaries":    {name + "story_words = 10\n" + source, "story_words must be"},
 		"lead is shorter":    {name + "lead_words = 300\n" + source, "lead_words must be"},

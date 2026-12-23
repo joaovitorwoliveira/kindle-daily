@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/BurntSushi/toml"
+	"github.com/joaovitorwoliveira/kindle-daily/internal/epub"
 	"github.com/joaovitorwoliveira/kindle-daily/internal/feed"
 )
 
@@ -55,6 +56,9 @@ func (n Newspaper) problems() []error {
 		}
 	}
 	report(isLabel(n.Name) && utf8.RuneCountInString(n.Name) <= longestName, "name must have 1 to %d characters in one line", longestName)
+	if err := epub.CheckName(n.Name); err != nil {
+		problems = append(problems, fmt.Errorf("name: %w", err))
+	}
 	report(n.MaxStories >= 1 && n.MaxStories <= mostStories, "max_stories must be from 1 to %d", mostStories)
 	report(n.StoryWords >= fewestWords && n.StoryWords <= mostWords, "story_words must be from %d to %d", fewestWords, mostWords)
 	report(n.LeadWords >= n.StoryWords && n.LeadWords <= mostWords, "lead_words must be from story_words to %d", mostWords)

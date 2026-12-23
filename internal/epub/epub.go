@@ -24,6 +24,7 @@ var templates = template.Must(template.ParseFS(templateFiles, "templates/*"))
 const wordsPerMinute = 230
 
 type Book struct {
+	Name        string
 	CollectedAt time.Time
 	Stories     []Story
 }
@@ -63,12 +64,11 @@ func Write(w io.Writer, book Book) error {
 	if _, err := io.WriteString(mimetype, "application/epub+zip"); err != nil {
 		return err
 	}
-	cover := "covers/" + strings.ToLower(book.CollectedAt.Weekday().String()) + ".jpg"
 	if err := errors.Join(
 		addPage(archive, "META-INF/container.xml", "container.xml", nil),
 		addPage(archive, "EPUB/package.opf", "package.opf", book),
 		addPage(archive, "EPUB/nav.xhtml", "nav.xhtml", book),
-		addAsset(archive, "EPUB/cover.jpg", cover),
+		addCover(archive, book),
 		addAsset(archive, "EPUB/style.css", "style.css"),
 		addPage(archive, "EPUB/front.xhtml", "front.xhtml", book),
 	); err != nil {
@@ -81,6 +81,14 @@ func Write(w io.Writer, book Book) error {
 		}
 	}
 	return archive.Close()
+}
+
+func addCover(archive *zip.Writer, book Book) error {
+	file, err := archive.Create("EPUB/cover.jpg")
+	if err != nil {
+		return err
+	}
+	return writeCover(file, book.Name, book.CollectedAt.Weekday())
 }
 
 func addAsset(archive *zip.Writer, name, asset string) error {
