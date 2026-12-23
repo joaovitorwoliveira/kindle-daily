@@ -1,22 +1,26 @@
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="edition" xml:lang="en">
   <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
     <dc:identifier id="edition">kindle-daily-{{.CollectedAt.Format "2006-01-02"}}</dc:identifier>
-    <dc:title>{{.Title}}</dc:title>
-    <dc:creator>kindle-daily</dc:creator>
+    <dc:title>The Morning News, {{.CollectedAt.Format "January 2"}}</dc:title>
+    <dc:creator>The Morning News</dc:creator>
     <dc:language>en</dc:language>
     <dc:date>{{.CollectedAt.Format "2006-01-02"}}</dc:date>
     <meta property="dcterms:modified">{{.CollectedAt.Format "2006-01-02T15:04:05Z"}}</meta>
+    <meta name="cover" content="cover"/>
   </metadata>
   <manifest>
+    <item id="cover" href="cover.jpg" properties="cover-image" media-type="image/jpeg"/>
+    <item id="style" href="style.css" media-type="text/css"/>
     <item id="nav" href="nav.xhtml" properties="nav" media-type="application/xhtml+xml"/>
-    {{- range $i, $section := .Sections}}
-    <item id="section-{{$i}}" href="section-{{$i}}.xhtml" media-type="application/xhtml+xml"/>
+    <item id="front" href="front.xhtml" media-type="application/xhtml+xml"/>
+    {{- range $i, $story := .Stories}}
+    <item id="story-{{$i}}" href="story-{{$i}}.xhtml" media-type="application/xhtml+xml"/>
     {{- end}}
   </manifest>
   <spine>
-    <itemref idref="nav"/>
-    {{- range $i, $section := .Sections}}
-    <itemref idref="section-{{$i}}"/>
+    <itemref idref="front"/>
+    {{- range $i, $story := .Stories}}
+    <itemref idref="story-{{$i}}"/>
     {{- end}}
   </spine>
 </package>

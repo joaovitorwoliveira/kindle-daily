@@ -11,7 +11,7 @@ import (
 	"github.com/joaovitorwoliveira/kindle-daily/internal/feed"
 )
 
-const usage = "usage: kindle-daily <collect|curate|preview|epub> [-days N]"
+const usage = "usage: kindle-daily <collect|curate|preview> [-days N] | kindle-daily epub"
 
 type paths struct {
 	db       string
@@ -23,8 +23,14 @@ func run(ctx context.Context, args []string, paths paths, sources []feed.Source,
 	if len(args) == 0 {
 		return errors.New(usage)
 	}
+	if args[0] == "epub" {
+		if len(args) > 1 {
+			return errors.New(usage)
+		}
+		return createEdition(ctx, paths, out)
+	}
 	defaultDays := 7
-	if args[0] == "epub" || args[0] == "curate" {
+	if args[0] == "curate" {
 		defaultDays = 1
 	}
 	flags := flag.NewFlagSet(args[0], flag.ContinueOnError)
@@ -42,8 +48,6 @@ func run(ctx context.Context, args []string, paths paths, sources []feed.Source,
 		return curateNews(ctx, paths, model, window, out)
 	case "preview":
 		return previewNews(ctx, paths.db, sources, window, out)
-	case "epub":
-		return createEdition(ctx, paths, sources, window, out)
 	default:
 		return errors.New(usage)
 	}

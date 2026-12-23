@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en" lang="en">
+<head>
+  <title>{{.Headline}}</title>
+  <link rel="stylesheet" type="text/css" href="style.css"/>
+</head>
+<body>
+  <p class="kicker">{{.Section}}</p>
+  <h1>{{.Headline}}</h1>
+  <p class="deck">{{.Deck}}</p>
+  <p class="meta">{{.Source}} · {{.Minutes}} min read</p>
+  <hr class="rule"/>
+  {{- range $i, $paragraph := .Paragraphs}}
+  <p{{if eq $i 0}} class="first"{{end}}>{{$paragraph}}</p>
+  {{- end}}
+  <p class="end">■</p>
+</body>
+</html>

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/joaovitorwoliveira/kindle-daily/internal/feed"
+	"github.com/joaovitorwoliveira/kindle-daily/internal/store"
 )
 
 func readPages(t *testing.T, path string) string {
@@ -45,37 +46,72 @@ func onlyEdition(t *testing.T, db string) string {
 	return filepath.Join(testPaths(db).editions, files[0].Name())
 }
 
-func TestEditionHasLastDayGroupedBySource(t *testing.T) {
-	const day = 24 * time.Hour
+func collectForEdition(t *testing.T, titles ...string) string {
+	t.Helper()
 	pages := serveArticles(t)
-	a := serveFeed(t,
-		rssItem("Recent A", pages.URL+"/a", time.Hour),
-		rssItem("Old A", pages.URL+"/old", 2*day),
-		`<item><title>No text</title><link>`+pages.URL+`/undated</link></item>`)
-	b := serveFeed(t, rssItem("Recent B", pages.URL+"/b", time.Minute))
-	sources := []feed.Source{{Name: "Source A", URL: a.URL}, {Name: "Source B", URL: b.URL}}
+	var items []string
+	for i, title := range titles {
+		items = append(items, rssItem(title, pages.URL+"/"+title, time.Duration(i+1)*time.Hour))
+	}
+	source := serveFeed(t, items...)
 	db := filepath.Join(t.TempDir(), "news.db")
+	mustRun(t, "collect", db, []feed.Source{{Name: "Blog", URL: source.URL}})
+	return db
+}
 
-	mustRun(t, "collect", db, sources)
-	a.Close()
-	b.Close()
-	pages.Close()
-	assertContains(t, mustRun(t, "epub", db, sources), "3 stories, 1 min read")
+func saveCuration(t *testing.T, path string, scores map[string]int) {
+	t.Helper()
+	db, err := store.Open(t.Context(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	runAt, _, err := db.LatestRun(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	edition := runAt.Format(time.DateOnly)
+	candidates, err := db.Candidates(t.Context(), runAt.Add(-24*time.Hour), edition)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range candidates {
+		score := scores[c.Title]
+		if err := db.SaveReviews(t.Context(), edition, []store.Review{{ItemID: c.ItemID, Score: score, Section: "Section " + c.Title}}); err != nil {
+			t.Fatal(err)
+		}
+		if score < 7 {
+			continue
+		}
+		summary := store.Summary{ItemID: c.ItemID, Headline: "Headline " + c.Title, Deck: "Deck.", Body: "First of " + c.Title + ".\n\nSecond."}
+		if err := db.SaveSummary(t.Context(), edition, summary); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestEditionHasChosenStoriesFromBestToWorst(t *testing.T) {
+	db := collectForEdition(t, "Good", "Rejected", "Tied", "Best")
+	saveCuration(t, db, map[string]int{"Good": 7, "Rejected": 3, "Tied": 7, "Best": 9})
+
+	assertContains(t, mustRun(t, "epub", db, nil), "the-morning-news-", "3 stories, 1 min read")
 	edition := onlyEdition(t, db)
 	content := readPages(t, edition)
-	assertContains(t, content, "<h1>Source A</h1>", "Recent A", "Recent B", "No text", "Short text.", pages.URL+"/undated")
-	if strings.Contains(content, "Old A") {
-		t.Error("old story in edition")
+	assertContains(t, content, "Section Best", "Blog · 1 min read", `<p class="first">First of Best.</p>`, "<p>Second.</p>")
+	if strings.Contains(content, "Rejected") {
+		t.Error("rejected story in edition")
 	}
-	if strings.Index(content, "<h1>Source A</h1>") > strings.Index(content, "<h1>Source B</h1>") {
-		t.Error("sections do not follow the source order")
+	_, front, _ := strings.Cut(content, "Front Page</title>")
+	best, good, tied := strings.Index(front, "Headline Best"), strings.Index(front, "Headline Good"), strings.Index(front, "Headline Tied")
+	if best > good || good > tied {
+		t.Errorf("got positions %d, %d, %d for the best, newer, and older stories", best, good, tied)
 	}
 
 	first, err := os.ReadFile(edition)
 	if err != nil {
 		t.Fatal(err)
 	}
-	mustRun(t, "epub", db, sources)
+	mustRun(t, "epub", db, nil)
 	second, err := os.ReadFile(onlyEdition(t, db))
 	if err != nil {
 		t.Fatal(err)
@@ -85,32 +121,22 @@ func TestEditionHasLastDayGroupedBySource(t *testing.T) {
 	}
 }
 
-func TestEmptyPeriodKeepsPreviousEdition(t *testing.T) {
-	pages := serveArticles(t)
-	source := serveFeed(t, rssItem("Old", pages.URL+"/old", 48*time.Hour))
-	sources := []feed.Source{{Name: "A", URL: source.URL}}
-	db := filepath.Join(t.TempDir(), "news.db")
-	mustRun(t, "collect", db, sources)
+func TestNoFileWithoutChosenStories(t *testing.T) {
+	db := collectForEdition(t, "Weak")
+	for _, step := range []string{"before curate", "after curate"} {
+		assertContains(t, mustRun(t, "epub", db, nil), "No stories were chosen", "kindle-daily curate")
+		if _, err := os.Stat(testPaths(db).editions); !os.IsNotExist(err) {
+			t.Errorf("%s: editions folder was created: %v", step, err)
+		}
+		if step == "before curate" {
+			saveCuration(t, db, map[string]int{"Weak": 2})
+		}
+	}
+}
 
-	assertContains(t, mustRun(t, "epub", db, sources), "No stories")
-	if _, err := os.Stat(testPaths(db).editions); !os.IsNotExist(err) {
-		t.Errorf("editions folder was created: %v", err)
-	}
-
-	var out strings.Builder
-	if err := run(t.Context(), []string{"epub", "-days", "3"}, testPaths(db), sources, nil, &out); err != nil {
-		t.Fatal(err)
-	}
-	before, err := os.ReadFile(onlyEdition(t, db))
-	if err != nil {
-		t.Fatal(err)
-	}
-	mustRun(t, "epub", db, sources)
-	after, err := os.ReadFile(onlyEdition(t, db))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(before, after) {
-		t.Error("previous edition changed")
+func TestEpubDoesNotAcceptDays(t *testing.T) {
+	err := run(t.Context(), []string{"epub", "-days", "3"}, testPaths("unused.db"), nil, nil, &strings.Builder{})
+	if err == nil || err.Error() != usage {
+		t.Errorf("got %v, want the usage", err)
 	}
 }
