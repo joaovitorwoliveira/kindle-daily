@@ -1,12 +1,92 @@
 # kindle-daily
 
-A daily newspaper for Kindle about the subjects you choose, built in Go.
-
-It collects news from the sites you list, fetches the full articles, and stores everything in SQLite. An AI model reads them with your profile in mind, chooses the best stories of the day, and summarizes them. The result is an EPUB with a cover for each day of the week, a front page, and one summary per story. It can email the edition to your Kindle, and the original links to you. It can do all of this by itself every morning.
+**Your own morning newspaper, on your Kindle.** You choose the subjects and the sites. Every day, an AI model picks the best stories and summarizes them, and a short newspaper arrives on your Kindle, ready to read with your coffee.
 
 ![The cover, the front page, and a story](docs/preview.png)
 
-It comes ready for AI and engineering news. [Two files](#make-it-yours) turn it into a newspaper about fashion, football, or anything else.
+- **About anything:** it comes ready for AI and engineering news. [Two files](#make-it-yours) turn it into a newspaper about fashion, football, or anything else.
+- **Short on purpose:** up to 4 stories a day, unless you change it. The links to the full articles go to your email.
+- **Yours:** it runs on your computer or server, with the AI plan you already pay for.
+
+**Start here:** [see how it works](#how-it-works), [set it up with an AI agent](#set-it-up-with-an-ai-agent), or [run it yourself](#run-it).
+
+## How it works
+
+![The daily job collects news from sites and blogs, chooses the best stories, summarizes them, and sends the newspaper to the Kindle and the links by email](docs/how-it-works.png)
+
+1. **Collect:** it reads the feeds of the sites and blogs you list, and fetches the full article when a feed has only a summary.
+2. **Choose:** the AI scores each new story against your profile. Only the best ones enter the newspaper.
+3. **Summarize:** the AI writes a short text from each full article, so you can follow the story without opening it.
+4. **Send:** the program builds the EPUB and emails it to your Kindle. You get a second email with the links to the original articles.
+
+Every step saves its work in a SQLite database. If something fails, the next run continues from there.
+
+To change the drawing, open [`how-it-works.excalidraw`](docs/how-it-works.excalidraw) in [Excalidraw](https://excalidraw.com) and export it again as PNG.
+
+## Set it up with an AI agent
+
+You can ask a coding agent, such as Claude Code, to set up your newspaper. Give it the link to this repository and say: "Set up this newspaper for me. Follow the instructions for agents in the README."
+
+<details>
+<summary><strong>Instructions for agents</strong></summary>
+
+Your goal is a newspaper about what this person likes, running every morning on their computer or server. Do the work yourself and ask only what you cannot find out.
+
+**Rules**
+
+- Never ask for a password, token, or authorization code in the chat. The person types them in their own terminal or in `.env`.
+- Do not print `.env`. `docker compose config` also shows its values. To see which settings exist, run `cut -d= -f1 .env`.
+- Never commit `.env`, `config/profile.md`, or a database.
+- `send` and `daily` send real emails. Ask before the first one.
+- `docker compose down --volumes` deletes the news and the AI login. Do not run it unless the person asks for that.
+
+**1. Ask the person**
+
+- What do you want to read about? What is interesting only when it is big news? What do you never want to see?
+- Which sites or blogs do you already like?
+- What is the name of the newspaper? How many minutes do you want to read each day?
+- Do you have a paid Google AI plan, a paid Claude plan, or both? One is enough.
+- Where will it run? The computer must be on at the time of the edition.
+- What time do you want to read it, and in which time zone?
+
+**2. Clone and check**
+
+Check that Git and Docker with Compose work on the computer that will run it. Then clone the repository and run `docker compose build`.
+
+**3. Write the two files**
+
+- `config/newspaper.toml`: set the name and the sources. Find the RSS feed of each site and suggest others that match the answers. Atom feeds do not work. About 230 words take one minute to read, so choose `max_stories`, `lead_words`, and `story_words` to fit the reading time.
+- `config/profile.md`: copy `config/profile.example.md` and rewrite it with the answers. Show it to the person.
+
+Run `docker compose run --rm kindle-daily collect`. Replace any source that fails, then run it again.
+
+**4. Set up the AI**
+
+Follow [Set up the AI](#set-up-the-ai). The person runs the sign-in commands in their own terminal, because they are interactive. For Antigravity, this shows if it worked:
+
+```sh
+docker compose run --rm --entrypoint agy kindle-daily login --status
+```
+
+**5. Create a first edition**
+
+Run `curate`, then `epub`. Show the person which stories were chosen and why, and where the file is in `editions`. Adjust the sources and the profile if they do not like the result. A new profile applies only to stories without a score.
+
+**6. Set up the email**
+
+Follow [Set up the email](#set-up-the-email). The person creates the app password, approves the sender at Amazon, and fills in `.env`. Create the file for them with empty values, and run `chmod 600 .env`. After they agree, run `send` and ask if the newspaper reached the Kindle.
+
+**7. Turn it on**
+
+Set `TZ` and `KINDLE_DAILY_TIME` in `.env`, about 15 minutes before the reading time. Run `docker compose up -d`, then `docker compose logs`. Check that "Next edition" shows the right day, time, and time zone.
+
+On a server, do every step there. Copying only the code leaves behind the login, `.env`, and `config/profile.md`. The program opens no ports, so it needs no domain or firewall rule. Check that Docker starts with the server.
+
+**8. Report**
+
+Tell the person the time of the next edition, the sources, how to see the logs, how to stop it, and anything you could not test.
+
+</details>
 
 ## Run it
 
@@ -159,6 +239,11 @@ This uses its own database, separate from the one in Docker. For `curate`, insta
 
 ### Commands
 
+The usual order is `collect`, `curate`, `epub`, and `send`. `daily` does all of it.
+
+<details>
+<summary><strong>All commands and settings</strong></summary>
+
 - `collect` downloads the feeds and saves stories from the last 7 days. When a feed has only a summary, it also fetches the original page and saves the article. If you run it again, it adds only what is new.
 - `curate` scores the stories from the day before the last collection, keeps up to `max_stories` with a score of 7 or more, and summarizes them. It shows the reason for every choice. If you run it again, it reuses what is ready and retries only what failed. A change in your profile applies only to stories without a score.
 - `preview` reads the database and never uses the network.
@@ -174,6 +259,25 @@ This uses its own database, separate from the one in Docker. For `curate`, insta
 - `KINDLE_DAILY_GEMINI_MODEL` and `KINDLE_DAILY_CLAUDE_MODEL` change the models. The defaults are `gemini-4-neon-medium` and `claude-sonnet-5-6`.
 
 `collect` exits with an error only when every source fails or the database cannot be written. A page that fails is reported and tried again in the next collections, up to 3 times in total.
+
+</details>
+
+## How it looks
+
+The newspaper is made for an e-ink screen: black ink, thin lines, and no color, icons, or links to the web. The sun on the cover rises a little more each day, from Monday to Sunday.
+
+![The seven covers, one for each day of the week](docs/covers.png)
+
+| Part | Style | Where to change it |
+| --- | --- | --- |
+| Cover drawing | One image for each day, 1600 × 2560 pixels | `internal/epub/assets/covers` |
+| Name on the cover | Playfair Display ExtraBold, drawn by the program | `internal/epub/cover.go` |
+| Front page | The name between lines, then the stories, with the first one larger | `internal/epub/templates/front.xhtml` |
+| Story | Section, headline, one sentence in italics, source and reading time, then the text | `internal/epub/templates/story.xhtml` |
+| Text | The font and size the reader chose on the Kindle, justified, with indented paragraphs | `internal/epub/assets/style.css` |
+| Email | The headlines with links to the original articles | `internal/mail/digest.html` |
+
+To change only the name, edit `newspaper.toml`. Other changes need a new build: `docker compose build`.
 
 ## How it is organized
 
