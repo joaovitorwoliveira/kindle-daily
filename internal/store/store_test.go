@@ -77,3 +77,25 @@ func TestOpenUpgradesDatabaseFromFirstVersion(t *testing.T) {
 		t.Errorf("got %+v, %v; want the old story to be pending", pending, err)
 	}
 }
+
+func TestLatestRunUsesTheLocalDate(t *testing.T) {
+	original := time.Local
+	t.Cleanup(func() { time.Local = original })
+	time.Local = time.FixedZone("Tokyo", 9*60*60)
+	db, err := Open(t.Context(), filepath.Join(t.TempDir(), "news.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	runAt := time.Date(2026, 3, 9, 21, 45, 0, 0, time.UTC)
+	if err := db.Save(t.Context(), Batch{RunAt: runAt, Source: "A"}); err != nil {
+		t.Fatal(err)
+	}
+	got, _, err := db.LatestRun(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.Equal(runAt) || got.Format(time.DateOnly) != "2026-03-10" {
+		t.Errorf("got %v, want March 10 in Tokyo", got)
+	}
+}

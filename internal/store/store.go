@@ -179,7 +179,7 @@ func (s *Store) LatestRun(ctx context.Context) (time.Time, []Fetch, error) {
 		return time.Time{}, nil, ErrNoRuns
 	}
 	at, err := time.Parse(timeFormat, runAt)
-	return at, fetches, err
+	return at.Local(), fetches, err
 }
 
 func (s *Store) StoriesSince(ctx context.Context, cutoff time.Time) ([]Story, error) {
