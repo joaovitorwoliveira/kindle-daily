@@ -208,6 +208,8 @@ The tests use invented feeds, pages, and AI answers, and a local mail server. Th
 
 To also check the EPUB with [EPUBCheck](https://github.com/w3c/epubcheck), which needs Java, set `EPUBCHECK_JAR` to the path of `epubcheck.jar`. CI always does this.
 
-## Font
+## License
 
-The cover uses [Playfair Display](https://github.com/clauseggers/Playfair), under the [SIL Open Font License](internal/epub/assets/fonts/OFL.txt).
+The project uses the [MIT License](LICENSE): you can use, copy, change, and share it if you keep the copyright and license notice.
+
+The cover font, [Playfair Display](https://github.com/clauseggers/Playfair), has its own license, the [SIL Open Font License](internal/epub/assets/fonts/OFL.txt).
