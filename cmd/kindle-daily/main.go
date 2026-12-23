@@ -41,14 +41,7 @@ func start(ctx context.Context, args []string) error {
 			reader:   envOr("KINDLE_DAILY_READER_ADDRESS", os.Getenv("KINDLE_DAILY_SMTP_ADDRESS")),
 		},
 		retry: schedule.Retry{Attempts: 3, Pause: 5 * time.Minute},
-	}, newModel, os.Stdout)
-}
-
-func newModel() ai.Model {
-	return ai.NewFallback(
-		ai.Antigravity{Model: envOr("KINDLE_DAILY_GEMINI_MODEL", "gemini-4-neon-medium")},
-		ai.Claude{Model: envOr("KINDLE_DAILY_CLAUDE_MODEL", "claude-sonnet-5-6")},
-	)
+	}, func() ai.Model { return ai.Connect(newspaper.AI) }, os.Stdout)
 }
 
 func envOr(name, fallback string) string {
