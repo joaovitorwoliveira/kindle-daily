@@ -13,6 +13,7 @@ var digestSource string
 var digestTemplate = template.Must(template.New("digest").Parse(digestSource))
 
 type Digest struct {
+	Name  string
 	Date  time.Time
 	Links []Link
 }

@@ -99,6 +99,27 @@ func TestFrontPageLinksToEveryStory(t *testing.T) {
 	}
 }
 
+func TestNameAppearsInTheLibraryAndOnTheFrontPage(t *testing.T) {
+	pages := unzip(t, render(t, sampleBook()))
+	assertContains(t, pages["EPUB/package.opf"], "<dc:title>Fast &amp; Curious, December 22</dc:title>", "<dc:creator>Fast &amp; Curious</dc:creator>")
+	assertContains(t, pages["EPUB/front.xhtml"], `<p class="name">Fast &amp; Curious</p>`)
+}
+
+func TestFileNameIsSafeOnEveryComputer(t *testing.T) {
+	for name, want := range map[string]string{
+		"The Morning News":  "the-morning-news-2026-12-22.epub",
+		"Notícias da Manhã": "noticias-da-manha-2026-12-22.epub",
+		"../AI: 24/7?":      "ai-24-7-2026-12-22.epub",
+		"Утро":              "newspaper-2026-12-22.epub",
+	} {
+		book := sampleBook()
+		book.Name = name
+		if got := book.FileName(); got != want {
+			t.Errorf("got %q for %q, want %q", got, name, want)
+		}
+	}
+}
+
 func TestOnlyFrontPageAndContentsHaveLinks(t *testing.T) {
 	for name, content := range unzip(t, render(t, sampleBook())) {
 		if strings.HasPrefix(name, "EPUB/story-") && strings.Contains(content, "<a ") {

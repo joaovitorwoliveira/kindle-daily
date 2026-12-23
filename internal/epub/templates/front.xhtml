@@ -6,7 +6,7 @@
 </head>
 <body>
   <p class="bar">{{len .Stories}} {{if eq (len .Stories) 1}}story{{else}}stories{{end}} · {{.Minutes}} {{if eq .Minutes 1}}minute{{else}}minutes{{end}} of reading</p>
-  <p class="name">The Morning News</p>
+  <p class="name">{{.Name}}</p>
   <p class="bar date">{{.CollectedAt.Format "Monday, January 2, 2006"}}</p>
   {{- range $i, $story := .Stories}}
   <div class="item{{if eq $i 0}} lead{{end}}">

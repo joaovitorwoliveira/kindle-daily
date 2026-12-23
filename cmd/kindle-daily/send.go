@@ -81,10 +81,11 @@ func deliver(ctx context.Context, db *store.Store, account mail.Account, edition
 
 func newDeliveries(settings settings, runAt time.Time, stories []store.EditionStory) ([]delivery, error) {
 	var file bytes.Buffer
-	if err := epub.Write(&file, newBook(settings.newspaper.Name, runAt, stories)); err != nil {
+	book := newBook(settings.newspaper.Name, runAt, stories)
+	if err := epub.Write(&file, book); err != nil {
 		return nil, err
 	}
-	digest := mail.Digest{Date: runAt}
+	digest := mail.Digest{Name: book.Name, Date: runAt}
 	for _, story := range stories {
 		digest.Links = append(digest.Links, mail.Link{Headline: story.Headline, Source: story.Source, URL: story.URL})
 	}
@@ -92,15 +93,14 @@ func newDeliveries(settings settings, runAt time.Time, stories []store.EditionSt
 	if err != nil {
 		return nil, err
 	}
-	subject := "The Morning News, " + runAt.Format("January 2")
 	return []delivery{
 		{store.TargetKindle, mail.Message{
 			To:         settings.mail.kindle,
-			Subject:    subject,
-			HTML:       subject,
-			Attachment: &mail.Attachment{Name: editionFile(runAt), Type: "application/epub+zip", Content: file.Bytes()},
+			Subject:    book.Title(),
+			HTML:       book.Title(),
+			Attachment: &mail.Attachment{Name: book.FileName(), Type: "application/epub+zip", Content: file.Bytes()},
 		}},
-		{store.TargetEmail, mail.Message{To: settings.mail.reader, Subject: subject, HTML: page}},
+		{store.TargetEmail, mail.Message{To: settings.mail.reader, Subject: book.Title(), HTML: page}},
 	}, nil
 }
 

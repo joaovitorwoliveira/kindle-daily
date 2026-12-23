@@ -30,7 +30,7 @@ func createEdition(ctx context.Context, settings settings, out io.Writer) error 
 		return nil
 	}
 	book := newBook(settings.newspaper.Name, runAt, stories)
-	path := filepath.Join(settings.editions, editionFile(runAt))
+	path := filepath.Join(settings.editions, book.FileName())
 	if err := saveBook(path, book); err != nil {
 		return fmt.Errorf("save edition: %w", err)
 	}
@@ -45,10 +45,6 @@ func latestEdition(ctx context.Context, db *store.Store) (time.Time, []store.Edi
 	}
 	stories, err := db.EditionStories(ctx, runAt.Format(time.DateOnly))
 	return runAt, stories, err
-}
-
-func editionFile(runAt time.Time) string {
-	return "the-morning-news-" + runAt.Format(time.DateOnly) + ".epub"
 }
 
 func newBook(name string, runAt time.Time, stories []store.EditionStory) epub.Book {
