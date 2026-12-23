@@ -135,7 +135,7 @@ func TestNoFileWithoutChosenStories(t *testing.T) {
 }
 
 func TestEpubDoesNotAcceptDays(t *testing.T) {
-	err := run(t.Context(), []string{"epub", "-days", "3"}, testSettings("unused.db"), nil, nil, &strings.Builder{})
+	err := run(t.Context(), []string{"epub", "-days", "3"}, testSettings("unused.db"), nil, &strings.Builder{})
 	if err == nil || err.Error() != usage {
 		t.Errorf("got %v, want the usage", err)
 	}

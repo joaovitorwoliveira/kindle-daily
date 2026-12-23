@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/joaovitorwoliveira/kindle-daily/internal/ai"
-	"github.com/joaovitorwoliveira/kindle-daily/internal/feed"
 	"github.com/joaovitorwoliveira/kindle-daily/internal/schedule"
 )
 
@@ -17,7 +16,7 @@ const (
 	curateWindow  = 24 * time.Hour
 )
 
-func publishToday(ctx context.Context, settings settings, sources []feed.Source, newModel func() ai.Model, out io.Writer) error {
+func publishToday(ctx context.Context, settings settings, newModel func() ai.Model, out io.Writer) error {
 	if err := checkDaily(settings); err != nil {
 		return err
 	}
@@ -32,7 +31,7 @@ func publishToday(ctx context.Context, settings settings, sources []feed.Source,
 		return nil
 	}
 
-	if err := step("collect", func() error { return collectNews(ctx, settings.db, sources, collectWindow, out) }); err != nil {
+	if err := step("collect", func() error { return collectNews(ctx, settings.db, settings.newspaper.Sources, collectWindow, out) }); err != nil {
 		return err
 	}
 	curateErr := step("curate", func() error { return curateNews(ctx, settings, newModel(), curateWindow, out) })
@@ -43,7 +42,7 @@ func publishToday(ctx context.Context, settings settings, sources []feed.Source,
 	return errors.Join(curateErr, sendErr)
 }
 
-func publishEveryDay(ctx context.Context, clockText string, settings settings, sources []feed.Source, newModel func() ai.Model, out io.Writer) error {
+func publishEveryDay(ctx context.Context, clockText string, settings settings, newModel func() ai.Model, out io.Writer) error {
 	at, err := schedule.ParseClock(clockText)
 	if err != nil {
 		return err
@@ -56,7 +55,7 @@ func publishEveryDay(ctx context.Context, clockText string, settings settings, s
 			fmt.Fprintf(out, "Next edition: %s\n", next.Format("Monday, January 2 at 15:04 (MST -07:00)"))
 		},
 		func(ctx context.Context) {
-			if err := publishToday(ctx, settings, sources, newModel, out); err != nil {
+			if err := publishToday(ctx, settings, newModel, out); err != nil {
 				fmt.Fprintln(out, "error:", err)
 			}
 		})

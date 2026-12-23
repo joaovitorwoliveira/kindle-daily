@@ -8,21 +8,22 @@ import (
 	"time"
 
 	"github.com/joaovitorwoliveira/kindle-daily/internal/ai"
-	"github.com/joaovitorwoliveira/kindle-daily/internal/feed"
+	"github.com/joaovitorwoliveira/kindle-daily/internal/config"
 	"github.com/joaovitorwoliveira/kindle-daily/internal/schedule"
 )
 
 const usage = "usage: kindle-daily <collect|curate|preview> [-days N] | kindle-daily epub | kindle-daily send [-again] | kindle-daily daily [-at HH:MM]"
 
 type settings struct {
-	db       string
-	editions string
-	profile  string
-	mail     mailSettings
-	retry    schedule.Retry
+	newspaper config.Newspaper
+	db        string
+	editions  string
+	profile   string
+	mail      mailSettings
+	retry     schedule.Retry
 }
 
-func run(ctx context.Context, args []string, settings settings, sources []feed.Source, newModel func() ai.Model, out io.Writer) error {
+func run(ctx context.Context, args []string, settings settings, newModel func() ai.Model, out io.Writer) error {
 	if len(args) == 0 {
 		return errors.New(usage)
 	}
@@ -34,9 +35,9 @@ func run(ctx context.Context, args []string, settings settings, sources []feed.S
 	case args[0] == "send" && len(args) == 2 && args[1] == "-again":
 		return sendEdition(ctx, settings, true, out)
 	case args[0] == "daily" && len(args) == 1:
-		return publishToday(ctx, settings, sources, newModel, out)
+		return publishToday(ctx, settings, newModel, out)
 	case args[0] == "daily" && len(args) == 3 && args[1] == "-at":
-		return publishEveryDay(ctx, args[2], settings, sources, newModel, out)
+		return publishEveryDay(ctx, args[2], settings, newModel, out)
 	}
 	defaultWindow := collectWindow
 	if args[0] == "curate" {
@@ -52,11 +53,11 @@ func run(ctx context.Context, args []string, settings settings, sources []feed.S
 
 	switch args[0] {
 	case "collect":
-		return collectNews(ctx, settings.db, sources, window, out)
+		return collectNews(ctx, settings.db, settings.newspaper.Sources, window, out)
 	case "curate":
 		return curateNews(ctx, settings, newModel(), window, out)
 	case "preview":
-		return previewNews(ctx, settings.db, sources, window, out)
+		return previewNews(ctx, settings.db, settings.newspaper.Sources, window, out)
 	default:
 		return errors.New(usage)
 	}

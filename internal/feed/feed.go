@@ -12,14 +12,6 @@ type Source struct {
 	URL  string `toml:"feed"`
 }
 
-var Sources = []Source{
-	{Name: "OpenAI", URL: "https://openai.com/news/rss.xml"},
-	{Name: "Google AI", URL: "https://blog.google/innovation-and-ai/technology/ai/rss/"},
-	{Name: "GitHub", URL: "https://blog.github.com/feed/"},
-	{Name: "Meta Engineering", URL: "https://engineering.fb.com/feed/"},
-	{Name: "The Decoder", URL: "https://the-decoder.com/feed/"},
-}
-
 type Item struct {
 	Title       string
 	URL         string

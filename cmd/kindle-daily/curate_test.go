@@ -26,7 +26,7 @@ func curateSettings(t *testing.T) settings {
 }
 
 func TestCurateExplainsAMissingProfile(t *testing.T) {
-	err := run(t.Context(), []string{"curate"}, testSettings("unused.db"), nil, noModel, &strings.Builder{})
+	err := run(t.Context(), []string{"curate"}, testSettings("unused.db"), noModel, &strings.Builder{})
 	if err == nil || !strings.Contains(err.Error(), "config/profile.example.md") {
 		t.Errorf("got %v", err)
 	}
@@ -34,7 +34,7 @@ func TestCurateExplainsAMissingProfile(t *testing.T) {
 
 func TestCurateNeedsACollection(t *testing.T) {
 	settings := curateSettings(t)
-	err := run(t.Context(), []string{"curate"}, settings, nil, noModel, &strings.Builder{})
+	err := run(t.Context(), []string{"curate"}, settings, noModel, &strings.Builder{})
 	if !errors.Is(err, store.ErrNoRuns) {
 		t.Errorf("got %v, want ErrNoRuns", err)
 	}
@@ -52,7 +52,7 @@ func TestCurateExplainsThatNoProgramIsInstalled(t *testing.T) {
 	newModel := func() ai.Model {
 		return ai.NewFallback(ai.Antigravity{Model: "neon"}, ai.Claude{Model: "sonnet"})
 	}
-	err := run(t.Context(), []string{"curate"}, settings, nil, newModel, &strings.Builder{})
+	err := run(t.Context(), []string{"curate"}, settings, newModel, &strings.Builder{})
 	if err == nil {
 		t.Fatal("curate succeeded without AI")
 	}

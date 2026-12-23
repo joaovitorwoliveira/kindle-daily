@@ -47,10 +47,15 @@ func testSettings(db string) settings {
 	return settings{db: db, editions: filepath.Join(filepath.Dir(db), "editions")}
 }
 
+func withSources(settings settings, sources ...feed.Source) settings {
+	settings.newspaper.Sources = sources
+	return settings
+}
+
 func mustRun(t *testing.T, command, db string, sources []feed.Source) string {
 	t.Helper()
 	var out strings.Builder
-	if err := run(t.Context(), []string{command}, testSettings(db), sources, nil, &out); err != nil {
+	if err := run(t.Context(), []string{command}, withSources(testSettings(db), sources...), nil, &out); err != nil {
 		t.Fatalf("%s: %v", command, err)
 	}
 	return out.String()
@@ -105,7 +110,7 @@ func TestFailedSourceIsReportedAndOthersAreShown(t *testing.T) {
 	assertContains(t, mustRun(t, "preview", db, sources), "Bad: FAILED: unexpected HTTP status 404", "Good: 1 new", "1. Good news")
 
 	var out strings.Builder
-	if err := run(t.Context(), []string{"collect"}, testSettings(db), sources[1:], nil, &out); err == nil {
+	if err := run(t.Context(), []string{"collect"}, withSources(testSettings(db), sources[1:]...), nil, &out); err == nil {
 		t.Error("collect succeeded although every source failed")
 	}
 }
@@ -153,7 +158,7 @@ func TestPreviewShowsTheTimeZoneOfTheCollection(t *testing.T) {
 }
 
 func TestPreviewBeforeFirstCollection(t *testing.T) {
-	err := run(context.Background(), []string{"preview"}, testSettings(filepath.Join(t.TempDir(), "none.db")), nil, nil, &strings.Builder{})
+	err := run(context.Background(), []string{"preview"}, testSettings(filepath.Join(t.TempDir(), "none.db")), nil, &strings.Builder{})
 	if !errors.Is(err, store.ErrNoRuns) {
 		t.Errorf("got %v, want ErrNoRuns", err)
 	}

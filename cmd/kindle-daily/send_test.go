@@ -24,7 +24,7 @@ func sendSettings(db, server string) settings {
 func runSend(t *testing.T, settings settings, args ...string) (string, error) {
 	t.Helper()
 	var out strings.Builder
-	err := run(t.Context(), append([]string{"send"}, args...), settings, nil, nil, &out)
+	err := run(t.Context(), append([]string{"send"}, args...), settings, nil, &out)
 	return out.String(), err
 }
 
