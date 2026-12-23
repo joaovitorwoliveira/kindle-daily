@@ -1,12 +1,14 @@
 # kindle-daily
 
-A daily newspaper for Kindle about the subjects you choose, built in Go.
-
-It collects news from the sites you list, fetches the full articles, and stores everything in SQLite. An AI model reads them with your profile in mind, chooses the best stories of the day, and summarizes them. The result is an EPUB with a cover for each day of the week, a front page, and one summary per story. It can email the edition to your Kindle, and the original links to you. It can do all of this by itself every morning.
+**Your own morning newspaper, on your Kindle.** You choose the subjects and the sites. Every day, an AI model picks the best stories and summarizes them, and a short newspaper arrives on your Kindle, ready to read with your coffee.
 
 ![The cover, the front page, and a story](docs/preview.png)
 
-It comes ready for AI and engineering news. [Two files](#make-it-yours) turn it into a newspaper about fashion, football, or anything else.
+- **About anything:** it comes ready for AI and engineering news. [Two files](#make-it-yours) turn it into a newspaper about fashion, football, or anything else.
+- **Short on purpose:** up to 4 stories a day, unless you change it. The links to the full articles go to your email.
+- **Yours:** it runs on your computer or server, with the AI plan you already pay for.
+
+**Start here:** [see how it works](#how-it-works), [set it up with an AI agent](#set-it-up-with-an-ai-agent), or [run it yourself](#run-it).
 
 ## How it works
 
@@ -237,6 +239,11 @@ This uses its own database, separate from the one in Docker. For `curate`, insta
 
 ### Commands
 
+The usual order is `collect`, `curate`, `epub`, and `send`. `daily` does all of it.
+
+<details>
+<summary><strong>All commands and settings</strong></summary>
+
 - `collect` downloads the feeds and saves stories from the last 7 days. When a feed has only a summary, it also fetches the original page and saves the article. If you run it again, it adds only what is new.
 - `curate` scores the stories from the day before the last collection, keeps up to `max_stories` with a score of 7 or more, and summarizes them. It shows the reason for every choice. If you run it again, it reuses what is ready and retries only what failed. A change in your profile applies only to stories without a score.
 - `preview` reads the database and never uses the network.
@@ -252,6 +259,8 @@ This uses its own database, separate from the one in Docker. For `curate`, insta
 - `KINDLE_DAILY_GEMINI_MODEL` and `KINDLE_DAILY_CLAUDE_MODEL` change the models. The defaults are `gemini-4-neon-medium` and `claude-sonnet-5-6`.
 
 `collect` exits with an error only when every source fails or the database cannot be written. A page that fails is reported and tried again in the next collections, up to 3 times in total.
+
+</details>
 
 ## How it looks
 
