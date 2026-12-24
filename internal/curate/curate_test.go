@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -28,6 +29,8 @@ type fakeEditor struct {
 	published    []string
 	targets      map[string]int
 	languages    []string
+	lengths      map[string]int
+	sections     map[string]string
 }
 
 func (f *fakeEditor) Ask(_ context.Context, request ai.Request) (ai.Reply, error) {
@@ -44,12 +47,17 @@ func (f *fakeEditor) Ask(_ context.Context, request ai.Request) (ai.Reply, error
 		var reviews []map[string]any
 		for _, story := range input.Stories {
 			f.reviewed = append(f.reviewed, story.Title)
+			f.lengths[story.Title] = story.Words
 			event := f.events[story.Title]
 			if event == "" {
 				event = "event " + story.Title
 			}
+			section := f.sections[story.Title]
+			if section == "" {
+				section = "Section " + story.Title
+			}
 			reviews = append(reviews, map[string]any{
-				"id": story.ID, "score": f.scores[story.Title], "reason": "Because.", "section": "AI", "event": event,
+				"id": story.ID, "score": f.scores[story.Title], "reason": "Because.", "section": section, "event": event,
 			})
 		}
 		answer = map[string]any{"reviews": reviews}
@@ -75,7 +83,7 @@ func (f *fakeEditor) Ask(_ context.Context, request ai.Request) (ai.Reply, error
 }
 
 func newEditor(scores map[string]int) *fakeEditor {
-	return &fakeEditor{scores: scores, events: map[string]string{}, failing: map[string]bool{}, targets: map[string]int{}, summaryWords: 400}
+	return &fakeEditor{scores: scores, events: map[string]string{}, failing: map[string]bool{}, targets: map[string]int{}, lengths: map[string]int{}, sections: map[string]string{}, summaryWords: 400}
 }
 
 func openStore(t *testing.T) *store.Store {
@@ -188,6 +196,18 @@ func TestTheModelKnowsTheLanguage(t *testing.T) {
 	}
 }
 
+func TestTheModelKnowsTheLengthOfTheWholeArticle(t *testing.T) {
+	db := openStore(t)
+	addStories(t, db, today, "Best")
+	editor := newEditor(map[string]int{"Best": 9})
+	if _, err := runEdition(t, db, editor, today); err != nil {
+		t.Fatal(err)
+	}
+	if got := editor.lengths["Best"]; got != 1000 {
+		t.Errorf("got %d words, want 1000", got)
+	}
+}
+
 func TestWeakDayHasNoStories(t *testing.T) {
 	db := openStore(t)
 	addStories(t, db, today, "a", "b")
@@ -208,6 +228,66 @@ func TestOnlyOneStoryPerEvent(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertChosen(t, edition, "b")
+}
+
+func TestSubjectsShareTheEdition(t *testing.T) {
+	tests := map[string]struct {
+		scores   map[string]int
+		sections map[string]string
+		want     []string
+	}{
+		"one strong subject leaves room for others": {
+			scores:   map[string]int{"a": 9, "b": 8, "c": 8, "d": 8, "e": 7, "f": 7},
+			sections: map[string]string{"a": "Economy", "b": "Economy", "c": "economy", "d": "Economy", "e": "Football", "f": "Gardening"},
+			want:     []string{"a", "b", "e", "f"},
+		},
+		"a much better story beats a new subject": {
+			scores:   map[string]int{"a": 10, "b": 10, "c": 10, "d": 10, "e": 7},
+			sections: map[string]string{"a": "Economy", "b": "Economy", "c": "Economy", "d": "Economy", "e": "Football"},
+			want:     []string{"a", "b", "c", "d"},
+		},
+		"a single subject fills the edition": {
+			scores:   map[string]int{"a": 9, "b": 8, "c": 7, "d": 7},
+			sections: map[string]string{"a": "Economy", "b": "Economy", "c": "Economy", "d": "Economy"},
+			want:     []string{"a", "b", "c", "d"},
+		},
+		"a weak story never enters for variety": {
+			scores:   map[string]int{"a": 9, "b": 8, "c": 6},
+			sections: map[string]string{"a": "Economy", "b": "Economy", "c": "Football"},
+			want:     []string{"a", "b"},
+		},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			db := openStore(t)
+			editor := newEditor(test.scores)
+			editor.sections = test.sections
+			titles := slices.Sorted(maps.Keys(test.scores))
+			addStories(t, db, today, titles...)
+			edition, err := runEdition(t, db, editor, today)
+			if err != nil {
+				t.Fatal(err)
+			}
+			assertChosen(t, edition, test.want...)
+		})
+	}
+}
+
+func TestLaterStoriesDoNotRepeatTheEventsOfTheEdition(t *testing.T) {
+	db := openStore(t)
+	addStories(t, db, today, "a")
+	editor := newEditor(map[string]int{"a": 9, "b": 9})
+	editor.events = map[string]string{"a": "launch", "b": "launch"}
+	if _, err := runEdition(t, db, editor, today); err != nil {
+		t.Fatal(err)
+	}
+	later := today.Add(time.Hour)
+	addStories(t, db, later, "b")
+	edition, err := runEdition(t, db, editor, later)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertChosen(t, edition, "a")
 }
 
 func TestTheNextDayDoesNotRepeatStoriesOrEvents(t *testing.T) {

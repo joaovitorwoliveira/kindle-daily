@@ -38,7 +38,7 @@ func Read(path string) (Newspaper, error) {
 	newspaper := Newspaper{LanguageCode: language.Default, MaxStories: 4, LeadWords: 650, StoryWords: 450}
 	details, err := toml.DecodeFile(path, &newspaper)
 	if errors.Is(err, os.ErrNotExist) {
-		return Newspaper{}, fmt.Errorf("no newspaper settings at %s: see \"Make it yours\" in the README", path)
+		return Newspaper{}, fmt.Errorf("no newspaper settings at %s: copy config/newspaper.example.toml to that path and edit it", path)
 	}
 	if err != nil {
 		return Newspaper{}, fmt.Errorf("%s: %w", path, err)

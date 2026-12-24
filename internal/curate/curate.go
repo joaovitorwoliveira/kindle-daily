@@ -89,19 +89,21 @@ func Run(ctx context.Context, db *store.Store, model ai.Model, brief Brief, runA
 	if err != nil {
 		return edition, err
 	}
-	var ranked, waiting []store.Review
+	var ranked, waiting, done []store.Review
 	for _, candidate := range candidates {
 		review, reviewed := reviews[candidate.ItemID]
 		if !reviewed || candidate.HTML == "" {
 			continue
 		}
 		ranked = append(ranked, review)
-		if _, done := summaries[candidate.ItemID]; !done {
+		if _, summarized := summaries[candidate.ItemID]; summarized {
+			done = append(done, review)
+		} else {
 			waiting = append(waiting, review)
 		}
 	}
 	sortByScore(ranked)
-	chosen := choose(waiting, events, brief.MaxStories-len(summaries))
+	chosen := choose(waiting, done, events, brief.MaxStories-len(summaries))
 	failures := map[int64]error{}
 	lead := leadStory(ranked, chosen, summaries)
 	for result := range summarizeAll(ctx, model, brief, chosen, byID, lead) {

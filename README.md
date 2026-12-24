@@ -16,7 +16,7 @@
 ![The daily job collects news from sites and blogs, chooses the best stories, summarizes them, and sends the newspaper to the Kindle and the links by email](docs/how-it-works.png)
 
 1. **Collect:** it reads the feeds of the sites and blogs you list, and fetches the full article when a feed has only a summary.
-2. **Choose:** the AI scores each new story against your profile. Only the best ones enter the newspaper.
+2. **Choose:** the AI scores each new story against your profile. Only the best ones enter the newspaper, and it avoids filling the day with a single subject.
 3. **Summarize:** the AI writes a short text from each full article, so you can follow the story without opening it.
 4. **Send:** the program builds the EPUB and emails it to your Kindle. You get a second email with the links to the original articles.
 
@@ -37,7 +37,7 @@ Your goal is a newspaper about what this person likes, running every morning on 
 
 - Never ask for a password, token, or authorization code in the chat. The person types them in their own terminal or in `.env`.
 - Do not print `.env`. `docker compose config` also shows its values. To see which settings exist, run `cut -d= -f1 .env`.
-- Never commit `.env`, `config/profile.md`, or a database.
+- Never commit `.env`, the two files the person changes (`config/newspaper.toml` and `config/profile.md`), or a database. Git already ignores them. Do not change the example files.
 - `send` and `daily` send real emails. Ask before the first one.
 - `docker compose down --volumes` deletes the news and the AI login. Do not run it unless the person asks for that.
 
@@ -57,10 +57,10 @@ Check that Git and Docker with Compose work on the computer that will run it. Th
 
 **3. Write the two files**
 
-- `config/newspaper.toml`: set the name, the language, the `[[ai]]` list, and the sources. List only the plans the person has, with the main one first. Find the RSS or Atom feed of each site and suggest others that match the answers. About 230 words take one minute to read, so choose `max_stories`, `lead_words`, and `story_words` to fit the reading time.
+- `config/newspaper.toml`: copy `config/newspaper.example.toml`, then set the name, the language, the `[[ai]]` list, and the sources. List only the plans the person has, with the main one first. Find the RSS or Atom feed of each site and suggest others that match the answers. Aim for at least 8 sources that publish full articles, so that most days have enough good stories. About 230 words take one minute to read, so choose `max_stories`, `lead_words`, and `story_words` to fit the reading time.
 - `config/profile.md`: copy `config/profile.example.md` and rewrite it with the answers. Show it to the person.
 
-Run `docker compose build`, then `docker compose run --rm kindle-daily collect`. Replace any source that fails, then run it again.
+Run `docker compose build`, then `docker compose run --rm kindle-daily collect`. This is the real test of a feed: some sites refuse `curl` or a browser name but accept this program. Replace any source that fails, then run it again. If a site the person likes has no feed, tell them and suggest another.
 
 **4. Set up the AI**
 
@@ -83,11 +83,11 @@ Follow [Set up the email](#set-up-the-email). The person creates the app passwor
 
 Set `TZ` and `KINDLE_DAILY_TIME` in `.env`, about 15 minutes before the reading time. Run `docker compose up -d`, then `docker compose logs`. Check that "Next edition" shows the right day, time, and time zone.
 
-On a server, do every step there. Copying only the code leaves behind the login, `.env`, and `config/profile.md`. The program opens no ports, so it needs no domain or firewall rule. Check that Docker starts with the server.
+On a server, do every step there. Copying only the code leaves behind the login, `.env`, and the two files in `config`. The program opens no ports, so it needs no domain or firewall rule. Check that Docker starts with the server.
 
 **8. Report**
 
-Tell the person the time of the next edition, the sources, how to see the logs, how to stop it, and anything you could not test.
+Tell the person the time of the next edition, the sources, how to see the logs, how to stop it, how to [update it](#update-it), and anything you could not test.
 
 </details>
 
@@ -98,24 +98,25 @@ You need Git and Docker with Compose. You do not need Go.
 ```sh
 git clone https://github.com/joaovitorwoliveira/kindle-daily.git
 cd kindle-daily
+cp config/newspaper.example.toml config/newspaper.toml
 docker compose run --rm kindle-daily collect
 docker compose run --rm kindle-daily preview
 ```
 
 This downloads the news and lists it. To create an edition, set up the AI next.
 
-The first command builds the image, so it takes longer. After you update or change the code, run `docker compose build`.
+The first `docker compose` command builds the image, so it takes longer. After you change the code, run `docker compose build`.
 
 The database is in a Docker volume, so it stays when a container is removed. `docker compose down --volumes` deletes it.
 
 ### Make it yours
 
-Two files in the `config` folder define your newspaper:
+Two files in the `config` folder define your newspaper. Each one starts as a copy of an example, and Git ignores your copies:
 
 | File | What it sets |
 | --- | --- |
-| `newspaper.toml` | The name, the language, the number of stories, the length of the summaries, your AI plans, and the sources |
-| `profile.md` | What you like to read, in your own words. The AI chooses the stories and names the sections from it |
+| `newspaper.toml`, from `newspaper.example.toml` | The name, the language, the number of stories, the length of the summaries, your AI plans, and the sources |
+| `profile.md`, from `profile.example.md` | What you like to read, in your own words. The AI chooses the stories and names the sections from it |
 
 This `newspaper.toml` makes a fashion newspaper:
 
@@ -267,11 +268,22 @@ Set up the AI and the email first. The computer must be on at that time, so a sm
 
 If something fails, such as an expired AI login, you get an email that says what went wrong. It cannot warn you when the email itself does not work or the computer is off.
 
-`docker compose logs` shows the time of the next edition and the result of the last ones. `docker compose down` stops the job and keeps your data. After you change `.env` or update the code, run `docker compose up -d --build`.
+`docker compose logs` shows the time of the next edition and the result of the last ones. `docker compose down` stops the job and keeps your data. After you change `.env`, run `docker compose up -d`.
+
+### Update it
+
+```sh
+git pull
+docker compose up -d --build
+```
+
+The second command also starts the daily job. If you did not turn it on yet, run `docker compose build` instead.
+
+Your settings, your news, and your logins stay as they are. New settings are optional and appear in `config/newspaper.example.toml`.
 
 ### Run it with Go
 
-With Go 1.27.5 or later, you can run it without Docker:
+With Go 1.27.5 or later, you can run it without Docker. Copy the two example files first, as in [Make it yours](#make-it-yours):
 
 ```sh
 go run ./cmd/kindle-daily collect
@@ -289,7 +301,7 @@ The usual order is `collect`, `curate`, `epub`, and `send`. `daily` does all of 
 <summary><strong>All commands and settings</strong></summary>
 
 - `collect` downloads the feeds and saves stories from the last 7 days. When a feed has only a summary, it also fetches the original page and saves the article. If you run it again, it adds only what is new.
-- `curate` scores the stories from the day before the last collection, keeps up to `max_stories` with a score of 7 or more, and summarizes them. It shows the reason for every choice. If you run it again, it reuses what is ready and retries only what failed. A change in your profile applies only to stories without a score.
+- `curate` scores the stories from the day before the last collection, keeps up to `max_stories` with a score of 7 or more, and summarizes them. Each story already chosen from a section takes one point from the next ones in that section, so one subject does not fill the newspaper. It shows the reason for every choice. If you run it again, it reuses what is ready and retries only what failed. A change in your profile applies only to stories without a score.
 - `ai` lists the AIs in your settings. The Docker build uses it to know what to download.
 - `preview` reads the database and never uses the network.
 - `epub` creates a file such as `the-morning-news-2026-12-23.epub`, named after your newspaper, with the stories that `curate` chose for the last collection, best first. It never uses the network or the AI. If no story was chosen, it creates no file. If you run it again, it replaces the file with the same date.

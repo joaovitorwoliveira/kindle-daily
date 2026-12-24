@@ -37,6 +37,7 @@ type storyPreview struct {
 	ID     int64  `json:"id"`
 	Source string `json:"source"`
 	Title  string `json:"title"`
+	Words  int    `json:"words"`
 	Start  string `json:"start"`
 }
 
@@ -58,6 +59,7 @@ func reviewStories(ctx context.Context, model ai.Model, brief Brief, events []st
 			ID:     story.ItemID,
 			Source: story.Source,
 			Title:  story.Title,
+			Words:  len(words),
 			Start:  strings.Join(words[:min(len(words), previewWords)], " "),
 		})
 	}
@@ -118,22 +120,35 @@ func readReviews(answer []byte, stories []store.Candidate) ([]store.Review, erro
 	return reviews, nil
 }
 
-func choose(reviews []store.Review, publishedEvents []string, places int) []store.Review {
-	ranked := slices.Clone(reviews)
-	sortByScore(ranked)
-	used := map[string]bool{}
+func choose(waiting, done []store.Review, publishedEvents []string, places int) []store.Review {
+	usedEvents, inSection := map[string]bool{}, map[string]int{}
 	for _, event := range publishedEvents {
-		used[event] = true
+		usedEvents[event] = true
+	}
+	use := func(review store.Review) {
+		usedEvents[review.Event] = true
+		inSection[strings.ToLower(review.Section)]++
+	}
+	for _, review := range done {
+		use(review)
 	}
 	var chosen []store.Review
-	for _, review := range ranked {
-		if len(chosen) >= places || review.Score < minScore {
+	for len(chosen) < places {
+		best, bestValue := -1, 0
+		for i, review := range waiting {
+			if review.Score < minScore || usedEvents[review.Event] {
+				continue
+			}
+			value := review.Score - inSection[strings.ToLower(review.Section)]
+			if best < 0 || value > bestValue || value == bestValue && review.Score > waiting[best].Score {
+				best, bestValue = i, value
+			}
+		}
+		if best < 0 {
 			break
 		}
-		if !used[review.Event] {
-			used[review.Event] = true
-			chosen = append(chosen, review)
-		}
+		chosen = append(chosen, waiting[best])
+		use(waiting[best])
 	}
 	return chosen
 }
