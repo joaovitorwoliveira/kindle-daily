@@ -19,5 +19,6 @@ I am a software engineer. My current focus is AI products and projects.
 ## What I do not want
 
 - Advertising and promotional posts.
+- Podcasts and videos, or pages that only introduce them.
 - Customer success stories.
 - Routine corporate news, such as new offices and partnerships.

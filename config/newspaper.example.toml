@@ -1,4 +1,5 @@
-# Your newspaper. What you like to read goes in config/profile.md.
+# An example. Copy it to config/newspaper.toml and change the copy.
+# What you like to read goes in config/profile.md.
 
 # The name on the cover, the front page, and the emails.
 name = "The Morning News"
