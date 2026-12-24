@@ -5,6 +5,7 @@
 ![The cover, the front page, and a story](docs/preview.png)
 
 - **About anything:** it comes ready for AI and engineering news. [Two files](#make-it-yours) turn it into a newspaper about fashion, football, or anything else.
+- **In your language:** English, Spanish, or Brazilian Portuguese, even when the sources are in another one.
 - **Short on purpose:** up to 4 stories a day, unless you change it. The links to the full articles go to your email.
 - **Yours:** it runs on your computer or server, with the AI plan you already pay for.
 
@@ -44,6 +45,7 @@ Your goal is a newspaper about what this person likes, running every morning on 
 
 - What do you want to read about? What is interesting only when it is big news? What do you never want to see?
 - Which sites or blogs do you already like?
+- In which language do you want to read it: English, Spanish, or Brazilian Portuguese?
 - What is the name of the newspaper? How many minutes do you want to read each day?
 - Which AI plans do you pay for: Google AI, Claude, or ChatGPT? One is enough. If more than one, which should do the work, and which should be the reserve?
 - Where will it run? The computer must be on at the time of the edition.
@@ -55,7 +57,7 @@ Check that Git and Docker with Compose work on the computer that will run it. Th
 
 **3. Write the two files**
 
-- `config/newspaper.toml`: set the name, the `[[ai]]` list, and the sources. List only the plans the person has, with the main one first. Find the RSS or Atom feed of each site and suggest others that match the answers. About 230 words take one minute to read, so choose `max_stories`, `lead_words`, and `story_words` to fit the reading time.
+- `config/newspaper.toml`: set the name, the language, the `[[ai]]` list, and the sources. List only the plans the person has, with the main one first. Find the RSS or Atom feed of each site and suggest others that match the answers. About 230 words take one minute to read, so choose `max_stories`, `lead_words`, and `story_words` to fit the reading time.
 - `config/profile.md`: copy `config/profile.example.md` and rewrite it with the answers. Show it to the person.
 
 Run `docker compose build`, then `docker compose run --rm kindle-daily collect`. Replace any source that fails, then run it again.
@@ -112,13 +114,14 @@ Two files in the `config` folder define your newspaper:
 
 | File | What it sets |
 | --- | --- |
-| `newspaper.toml` | The name, the number of stories, the length of the summaries, your AI plans, and the sources |
+| `newspaper.toml` | The name, the language, the number of stories, the length of the summaries, your AI plans, and the sources |
 | `profile.md` | What you like to read, in your own words. The AI chooses the stories and names the sections from it |
 
 This `newspaper.toml` makes a fashion newspaper:
 
 ```toml
 name = "Fashion Daily"
+language = "en"
 max_stories = 3
 lead_words = 300
 story_words = 200
@@ -135,6 +138,8 @@ name = "WWD"
 feed = "https://wwd.com/feed/"
 ```
 
+- `language` can be `en` (English), `es` (Spanish), or `pt-BR` (Brazilian Portuguese). The default is `en`. The AI writes in this language, whatever the language of the sources. Stories that are already summarized do not change, so the new language starts with the next edition.
+- To add a language, copy a file in [`internal/language/files`](internal/language/files), name it with the [language code](https://www.w3.org/International/articles/language-tags/), and translate the texts. Then run `docker compose build`. The cover font has only the Latin and Cyrillic alphabets.
 - `[[ai]]` says which AI plan to use. See [Set up the AI](#set-up-the-ai).
 - Each source needs an RSS or Atom feed. To find one, search the web for the name of the site and "RSS".
 - `lead_words` is for the first story and `story_words` is for the others. Short articles get shorter summaries.
