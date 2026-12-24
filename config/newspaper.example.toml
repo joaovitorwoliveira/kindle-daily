@@ -52,3 +52,15 @@ feed = "https://engineering.fb.com/feed/"
 [[sources]]
 name = "The Decoder"
 feed = "https://the-decoder.com/feed/"
+
+[[sources]]
+name = "Cloudflare"
+feed = "https://blog.cloudflare.com/rss/"
+
+[[sources]]
+name = "Netflix"
+feed = "https://netflixtechblog.com/feed"
+
+[[sources]]
+name = "ByteByteGo"
+feed = "https://blog.bytebytego.com/feed"
