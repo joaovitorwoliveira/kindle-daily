@@ -63,3 +63,7 @@ jobs:
           test "$(docker compose run --rm kindle-daily ai)" = "claude"
           docker compose run --rm --entrypoint claude kindle-daily --version
           docker compose run --rm --entrypoint sh kindle-daily -c '! command -v agy'
+          sed -i 's/^use = "claude"$/use = "codex"/' config/newspaper.toml
+          docker compose build
+          docker compose run --rm --entrypoint codex kindle-daily --version
+          docker compose run --rm --entrypoint sh kindle-daily -c '! command -v claude'
