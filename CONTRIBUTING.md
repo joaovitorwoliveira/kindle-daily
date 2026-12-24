@@ -6,7 +6,7 @@ Bug reports, ideas, and code are welcome. Write them in English, so that more pe
 
 Look in the [open issues](https://github.com/joaovitorwoliveira/kindle-daily/issues) first. If yours is not there, [open one](https://github.com/joaovitorwoliveira/kindle-daily/issues/new/choose) and fill in the form.
 
-Issues are public. Remove email addresses, tokens, and anything private before you paste a log. If you find a security problem, do not publish the details: open an issue that only asks for a private contact.
+Issues are public. Remove email addresses, tokens, and anything private before you paste a log. If you find a security problem, do not open an issue: [report it in private](https://github.com/joaovitorwoliveira/kindle-daily/security/advisories/new).
 
 ## Change the code
 
