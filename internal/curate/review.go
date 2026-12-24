@@ -1,13 +1,11 @@
 package curate
 
 import (
-	"cmp"
 	"context"
 	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/joaovitorwoliveira/kindle-daily/internal/ai"
@@ -15,10 +13,7 @@ import (
 	"github.com/joaovitorwoliveira/kindle-daily/internal/store"
 )
 
-const (
-	minScore     = 7
-	previewWords = 300
-)
+const previewWords = 300
 
 //go:embed prompts/review.md
 var reviewInstructions string
@@ -29,7 +24,8 @@ var reviewSchema string
 type reviewInput struct {
 	ReaderProfile   string         `json:"reader_profile"`
 	Language        string         `json:"language"`
-	PublishedEvents []string       `json:"published_events"`
+	EveryDaySection string         `json:"every_day_section,omitempty"`
+	KnownEvents     []string       `json:"known_events"`
 	Stories         []storyPreview `json:"stories"`
 }
 
@@ -52,7 +48,7 @@ type reviewAnswer struct {
 }
 
 func reviewStories(ctx context.Context, model ai.Model, brief Brief, events []string, stories []store.Candidate) ([]store.Review, ai.Reply, error) {
-	input := reviewInput{ReaderProfile: brief.Profile, Language: brief.Language, PublishedEvents: events}
+	input := reviewInput{ReaderProfile: brief.Profile, Language: brief.Language, EveryDaySection: brief.EveryDay, KnownEvents: events}
 	for _, story := range stories {
 		words := strings.Fields(feed.PlainText(story.HTML))
 		input.Stories = append(input.Stories, storyPreview{
@@ -118,41 +114,4 @@ func readReviews(answer []byte, stories []store.Candidate) ([]store.Review, erro
 		return nil, errors.New("some stories have no review")
 	}
 	return reviews, nil
-}
-
-func choose(waiting, done []store.Review, publishedEvents []string, places int) []store.Review {
-	usedEvents, inSection := map[string]bool{}, map[string]int{}
-	for _, event := range publishedEvents {
-		usedEvents[event] = true
-	}
-	use := func(review store.Review) {
-		usedEvents[review.Event] = true
-		inSection[strings.ToLower(review.Section)]++
-	}
-	for _, review := range done {
-		use(review)
-	}
-	var chosen []store.Review
-	for len(chosen) < places {
-		best, bestValue := -1, 0
-		for i, review := range waiting {
-			if review.Score < minScore || usedEvents[review.Event] {
-				continue
-			}
-			value := review.Score - inSection[strings.ToLower(review.Section)]
-			if best < 0 || value > bestValue || value == bestValue && review.Score > waiting[best].Score {
-				best, bestValue = i, value
-			}
-		}
-		if best < 0 {
-			break
-		}
-		chosen = append(chosen, waiting[best])
-		use(waiting[best])
-	}
-	return chosen
-}
-
-func sortByScore(reviews []store.Review) {
-	slices.SortStableFunc(reviews, func(a, b store.Review) int { return cmp.Compare(b.Score, a.Score) })
 }

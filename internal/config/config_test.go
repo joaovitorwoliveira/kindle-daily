@@ -45,6 +45,18 @@ func TestLimitsAreOptional(t *testing.T) {
 	}
 }
 
+func TestTheDailySubjectIsOptional(t *testing.T) {
+	for setting, want := range map[string]string{"": "", "every_day = \"System Design\"\n": "System Design"} {
+		newspaper, err := readText(t, "name = \"News\"\n"+setting+source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if newspaper.EveryDay != want {
+			t.Errorf("%q: got %q, want %q", setting, newspaper.EveryDay, want)
+		}
+	}
+}
+
 func TestLanguageIsEnglishUnlessChosen(t *testing.T) {
 	for setting, want := range map[string]string{"": "English", "language = \"pt-BR\"\n": "Brazilian Portuguese"} {
 		newspaper, err := readText(t, "name = \"News\"\n"+setting+source)
@@ -77,6 +89,8 @@ func TestInvalidSettingsAreExplained(t *testing.T) {
 		"unknown letters":    {"name = \"朝刊\"\n" + source, "cover font"},
 		"unknown language":   {name + "language = \"Klingon\"\n" + source, "language must be one of: en"},
 		"no stories":         {name + "max_stories = 0\n" + source, "max_stories must be"},
+		"two daily subjects": {name + "every_day = [\"A\", \"B\"]\n" + source, "every_day"},
+		"long daily subject": {name + "every_day = \"" + strings.Repeat("a", 31) + "\"\n" + source, "every_day must be"},
 		"short summaries":    {name + "story_words = 10\n" + source, "story_words must be"},
 		"lead is shorter":    {name + "lead_words = 300\n" + source, "lead_words must be"},
 		"no sources":         {name + claude, "at least one [[sources]]"},

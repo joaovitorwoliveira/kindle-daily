@@ -32,6 +32,7 @@ func curateNews(ctx context.Context, settings settings, model ai.Model, window t
 		Profile:    profile,
 		Language:   settings.newspaper.Language.Name,
 		MaxStories: settings.newspaper.MaxStories,
+		EveryDay:   settings.newspaper.EveryDay,
 		LeadWords:  settings.newspaper.LeadWords,
 		StoryWords: settings.newspaper.StoryWords,
 	}, runAt, window)
@@ -69,7 +70,11 @@ func printCuration(out io.Writer, edition curate.Edition) {
 	words, chosen := 0, 0
 	var selected, rejected strings.Builder
 	for _, story := range edition.Stories {
-		line := fmt.Sprintf("[%d] %s (%s)\n    %s\n", story.Review.Score, clean(story.Title), clean(story.Source), clean(story.Review.Reason))
+		source := clean(story.Source)
+		if story.Earlier {
+			source += ", earlier story"
+		}
+		line := fmt.Sprintf("[%d] %s (%s)\n    %s\n", story.Review.Score, clean(story.Title), source, clean(story.Review.Reason))
 		switch {
 		case story.Summary != nil:
 			chosen++

@@ -17,10 +17,11 @@ import (
 )
 
 const (
-	longestName = 40
-	mostStories = 20
-	fewestWords = 100
-	mostWords   = 1500
+	longestName    = 40
+	longestSection = 30
+	mostStories    = 20
+	fewestWords    = 100
+	mostWords      = 1500
 )
 
 type Newspaper struct {
@@ -28,6 +29,7 @@ type Newspaper struct {
 	LanguageCode string            `toml:"language"`
 	Language     language.Language `toml:"-"`
 	MaxStories   int               `toml:"max_stories"`
+	EveryDay     string            `toml:"every_day"`
 	LeadWords    int               `toml:"lead_words"`
 	StoryWords   int               `toml:"story_words"`
 	AI           []ai.Choice       `toml:"ai"`
@@ -69,6 +71,7 @@ func (n Newspaper) problems() []error {
 		problems = append(problems, fmt.Errorf("name: %w", err))
 	}
 	report(n.MaxStories >= 1 && n.MaxStories <= mostStories, "max_stories must be from 1 to %d", mostStories)
+	report(n.EveryDay == "" || isLabel(n.EveryDay) && utf8.RuneCountInString(n.EveryDay) <= longestSection, "every_day must be one section name with up to %d characters", longestSection)
 	report(n.StoryWords >= fewestWords && n.StoryWords <= mostWords, "story_words must be from %d to %d", fewestWords, mostWords)
 	report(n.LeadWords >= n.StoryWords && n.LeadWords <= mostWords, "lead_words must be from story_words to %d", mostWords)
 	report(len(n.AI) > 0, "add at least one [[ai]]")

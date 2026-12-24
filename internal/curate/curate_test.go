@@ -26,7 +26,9 @@ type fakeEditor struct {
 	failing      map[string]bool
 	summaryWords int
 	reviewed     []string
-	published    []string
+	known        []string
+	batches      []int
+	everyDay     []string
 	targets      map[string]int
 	languages    []string
 	lengths      map[string]int
@@ -42,7 +44,9 @@ func (f *fakeEditor) Ask(_ context.Context, request ai.Request) (ai.Reply, error
 		if err := json.Unmarshal([]byte(request.Input), &input); err != nil {
 			return ai.Reply{}, err
 		}
-		f.published = input.PublishedEvents
+		f.known = input.KnownEvents
+		f.everyDay = append(f.everyDay, input.EveryDaySection)
+		f.batches = append(f.batches, len(input.Stories))
 		f.languages = append(f.languages, input.Language)
 		var reviews []map[string]any
 		for _, story := range input.Stories {
@@ -290,6 +294,136 @@ func TestLaterStoriesDoNotRepeatTheEventsOfTheEdition(t *testing.T) {
 	assertChosen(t, edition, "a")
 }
 
+func TestManyStoriesAreReviewedInBatches(t *testing.T) {
+	db := openStore(t)
+	editor := newEditor(map[string]int{"story 00": 9})
+	var titles []string
+	for i := range 60 {
+		titles = append(titles, fmt.Sprintf("story %02d", i))
+	}
+	addStories(t, db, today, titles...)
+	edition, err := runEdition(t, db, editor, today)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertChosen(t, edition, "story 00")
+	if want := []int{50, 10}; !slices.Equal(editor.batches, want) {
+		t.Errorf("got batches of %v, want %v", editor.batches, want)
+	}
+	if len(editor.known) != 50 || editor.known[0] != "event story 00" {
+		t.Errorf("the second batch knew the events %v", editor.known)
+	}
+}
+
+func TestWeakDaysUseGoodStoriesFromTheLastDays(t *testing.T) {
+	db := openStore(t)
+	addStories(t, db, today, "a", "b", "c", "d", "e", "f", "weak")
+	editor := newEditor(map[string]int{"a": 9, "b": 9, "c": 9, "d": 9, "e": 8, "f": 7, "weak": 6, "new": 7})
+	edition, err := runEdition(t, db, editor, today)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertChosen(t, edition, "a", "b", "c", "d")
+
+	tomorrow := today.AddDate(0, 0, 1)
+	addStories(t, db, tomorrow, "new")
+	editor.reviewed = nil
+	edition, err = runEdition(t, db, editor, tomorrow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertChosen(t, edition, "e", "new", "f")
+	if want := []string{"new", "e", "f"}; !slices.Equal(editor.reviewed, want) {
+		t.Errorf("reviewed %v, want %v", editor.reviewed, want)
+	}
+	for _, story := range edition.Stories {
+		if story.Earlier != (story.Title != "new") {
+			t.Errorf("%s: earlier is %t", story.Title, story.Earlier)
+		}
+	}
+	stories, err := db.EditionStories(t.Context(), edition.Date)
+	if err != nil || len(stories) != 3 {
+		t.Errorf("the newspaper has %d stories, %v", len(stories), err)
+	}
+}
+
+func TestTheDailySubjectKeepsOnePlace(t *testing.T) {
+	news := map[string]int{"a": 10, "b": 10, "c": 9, "d": 9}
+	tests := map[string]struct {
+		earlier, fresh map[string]int
+		want           []string
+	}{
+		"a new story": {
+			fresh: map[string]int{"design": 7},
+			want:  []string{"a", "b", "c", "design"},
+		},
+		"an earlier story when today has none": {
+			earlier: map[string]int{"design": 8},
+			want:    []string{"a", "b", "c", "design"},
+		},
+		"the best of the week, only one": {
+			earlier: map[string]int{"design 1": 9, "design 2": 8},
+			fresh:   map[string]int{"design 3": 7},
+			want:    []string{"a", "b", "c", "design 1"},
+		},
+		"never a weak story": {
+			fresh: map[string]int{"design": 6},
+			want:  []string{"a", "b", "c", "d"},
+		},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			db := openStore(t)
+			editor := newEditor(maps.Clone(news))
+			for _, stories := range []map[string]int{test.earlier, test.fresh} {
+				for title, score := range stories {
+					editor.scores[title] = score
+					editor.sections[title] = "system design"
+				}
+			}
+			addStories(t, db, today.AddDate(0, 0, -3), slices.Sorted(maps.Keys(test.earlier))...)
+			addStories(t, db, today, slices.Concat(slices.Sorted(maps.Keys(news)), slices.Sorted(maps.Keys(test.fresh)))...)
+			withDesign := brief
+			withDesign.EveryDay = "System Design"
+			for range 2 {
+				edition, err := Run(t.Context(), db, editor, withDesign, today, 24*time.Hour)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := slices.Sorted(slices.Values(chosenTitles(edition))); !slices.Equal(got, test.want) {
+					t.Errorf("chosen %v, want %v", got, test.want)
+				}
+			}
+			if want := []string{"System Design"}; !slices.Equal(editor.everyDay, want) {
+				t.Errorf("the model was told %q, want %q", editor.everyDay, want)
+			}
+		})
+	}
+}
+
+func TestNewStoriesComeBeforeBetterEarlierOnes(t *testing.T) {
+	db := openStore(t)
+	addStories(t, db, today, "earlier")
+	tomorrow := today.AddDate(0, 0, 1)
+	addStories(t, db, tomorrow, "a", "b", "c", "d")
+	editor := newEditor(map[string]int{"earlier": 10, "a": 7, "b": 7, "c": 7, "d": 7})
+	edition, err := runEdition(t, db, editor, tomorrow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertChosen(t, edition, "a", "b", "c", "d")
+}
+
+func TestOldStoriesAreForgotten(t *testing.T) {
+	db := openStore(t)
+	addStories(t, db, today, "old")
+	edition, err := runEdition(t, db, nil, today.AddDate(0, 0, 8))
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertChosen(t, edition)
+}
+
 func TestTheNextDayDoesNotRepeatStoriesOrEvents(t *testing.T) {
 	db := openStore(t)
 	addStories(t, db, today, "a")
@@ -305,8 +439,8 @@ func TestTheNextDayDoesNotRepeatStoriesOrEvents(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertChosen(t, edition, "c")
-	if len(edition.Stories) != 2 || fmt.Sprint(editor.published) != "[launch]" {
-		t.Errorf("reviewed %d stories with events %v", len(edition.Stories), editor.published)
+	if len(edition.Stories) != 2 || fmt.Sprint(editor.known) != "[launch]" {
+		t.Errorf("reviewed %d stories with events %v", len(edition.Stories), editor.known)
 	}
 }
 
