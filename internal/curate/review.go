@@ -27,10 +27,10 @@ var reviewInstructions string
 var reviewSchema string
 
 type reviewInput struct {
-	ReaderProfile   string         `json:"reader_profile"`
-	Language        string         `json:"language"`
-	PublishedEvents []string       `json:"published_events"`
-	Stories         []storyPreview `json:"stories"`
+	ReaderProfile string         `json:"reader_profile"`
+	Language      string         `json:"language"`
+	KnownEvents   []string       `json:"known_events"`
+	Stories       []storyPreview `json:"stories"`
 }
 
 type storyPreview struct {
@@ -52,7 +52,7 @@ type reviewAnswer struct {
 }
 
 func reviewStories(ctx context.Context, model ai.Model, brief Brief, events []string, stories []store.Candidate) ([]store.Review, ai.Reply, error) {
-	input := reviewInput{ReaderProfile: brief.Profile, Language: brief.Language, PublishedEvents: events}
+	input := reviewInput{ReaderProfile: brief.Profile, Language: brief.Language, KnownEvents: events}
 	for _, story := range stories {
 		words := strings.Fields(feed.PlainText(story.HTML))
 		input.Stories = append(input.Stories, storyPreview{

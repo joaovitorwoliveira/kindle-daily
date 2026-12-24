@@ -3,6 +3,7 @@ package curate
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 
 const (
 	maxConcurrent   = 3
+	reviewBatch     = 50
 	eventMemoryDays = 7
 )
 
@@ -71,8 +73,9 @@ func Run(ctx context.Context, db *store.Store, model ai.Model, brief Brief, runA
 			pending = append(pending, candidate)
 		}
 	}
-	if len(pending) > 0 {
-		added, reply, err := reviewStories(ctx, model, brief, events, pending)
+	knownEvents := slices.Clone(events)
+	for batch := range slices.Chunk(pending, reviewBatch) {
+		added, reply, err := reviewStories(ctx, model, brief, knownEvents, batch)
 		if err != nil {
 			return edition, fmt.Errorf("review stories: %w", err)
 		}
@@ -82,6 +85,7 @@ func Run(ctx context.Context, db *store.Store, model ai.Model, brief Brief, runA
 		}
 		for _, review := range added {
 			reviews[review.ItemID] = review
+			knownEvents = append(knownEvents, review.Event)
 		}
 	}
 

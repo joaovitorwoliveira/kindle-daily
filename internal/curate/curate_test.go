@@ -26,7 +26,8 @@ type fakeEditor struct {
 	failing      map[string]bool
 	summaryWords int
 	reviewed     []string
-	published    []string
+	known        []string
+	batches      []int
 	targets      map[string]int
 	languages    []string
 	lengths      map[string]int
@@ -42,7 +43,8 @@ func (f *fakeEditor) Ask(_ context.Context, request ai.Request) (ai.Reply, error
 		if err := json.Unmarshal([]byte(request.Input), &input); err != nil {
 			return ai.Reply{}, err
 		}
-		f.published = input.PublishedEvents
+		f.known = input.KnownEvents
+		f.batches = append(f.batches, len(input.Stories))
 		f.languages = append(f.languages, input.Language)
 		var reviews []map[string]any
 		for _, story := range input.Stories {
@@ -290,6 +292,27 @@ func TestLaterStoriesDoNotRepeatTheEventsOfTheEdition(t *testing.T) {
 	assertChosen(t, edition, "a")
 }
 
+func TestManyStoriesAreReviewedInBatches(t *testing.T) {
+	db := openStore(t)
+	editor := newEditor(map[string]int{"story 00": 9})
+	var titles []string
+	for i := range 60 {
+		titles = append(titles, fmt.Sprintf("story %02d", i))
+	}
+	addStories(t, db, today, titles...)
+	edition, err := runEdition(t, db, editor, today)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertChosen(t, edition, "story 00")
+	if want := []int{50, 10}; !slices.Equal(editor.batches, want) {
+		t.Errorf("got batches of %v, want %v", editor.batches, want)
+	}
+	if len(editor.known) != 50 || editor.known[0] != "event story 00" {
+		t.Errorf("the second batch knew the events %v", editor.known)
+	}
+}
+
 func TestTheNextDayDoesNotRepeatStoriesOrEvents(t *testing.T) {
 	db := openStore(t)
 	addStories(t, db, today, "a")
@@ -305,8 +328,8 @@ func TestTheNextDayDoesNotRepeatStoriesOrEvents(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertChosen(t, edition, "c")
-	if len(edition.Stories) != 2 || fmt.Sprint(editor.published) != "[launch]" {
-		t.Errorf("reviewed %d stories with events %v", len(edition.Stories), editor.published)
+	if len(edition.Stories) != 2 || fmt.Sprint(editor.known) != "[launch]" {
+		t.Errorf("reviewed %d stories with events %v", len(edition.Stories), editor.known)
 	}
 }
 
