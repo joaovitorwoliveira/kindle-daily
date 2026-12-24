@@ -1,0 +1,28 @@
+name: Suggest an improvement
+description: An idea for a new feature or a change.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you need?
+      description: The situation, not only the solution. What can you not do today?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could it work?
+      description: If it needs a new setting, show how it would look.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What did you try or consider instead?
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Your help
+      options:
+        - label: I would like to work on this.

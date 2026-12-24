@@ -6,6 +6,7 @@
 
 - **About anything:** it comes ready for AI and engineering news. [Two files](#make-it-yours) turn it into a newspaper about fashion, football, or anything else.
 - **In your language:** English, Spanish, or Brazilian Portuguese, even when the sources are in another one.
+- **Learn a little every day:** a subject you choose, such as system design, can keep a place in every edition.
 - **Short on purpose:** up to 4 stories a day, unless you change it. The links to the full articles go to your email.
 - **Yours:** it runs on your computer or server, with the AI plan you already pay for.
 
@@ -73,7 +74,7 @@ docker compose run --rm --entrypoint codex kindle-daily login status
 
 **5. Create a first edition**
 
-Run `curate`, then `epub`. Show the person which stories were chosen and why, and where the file is in `editions`. Adjust the sources and the profile if they do not like the result. A new profile applies only to stories without a score.
+Run `curate`, then `epub`. Show the person which stories were chosen and why, and where the file is in `editions`. Adjust the sources and the profile if they do not like the result. The stories of today keep their scores, so the changes apply from the next edition.
 
 **6. Set up the email**
 
@@ -273,6 +274,8 @@ If something fails, such as an expired AI login, you get an email that says what
 
 ### Update it
 
+The [releases page](https://github.com/joaovitorwoliveira/kindle-daily/releases) says what changed in each version.
+
 ```sh
 git pull
 docker compose up -d --build
@@ -368,6 +371,12 @@ go test -race ./...
 The tests use invented feeds, pages, and AI answers, and a local mail server. They need no internet access and no subscription, and send no real email. The race detector needs a C compiler.
 
 To also check the EPUB with [EPUBCheck](https://github.com/w3c/epubcheck), which needs Java, set `EPUBCHECK_JAR` to the path of `epubcheck.jar`. CI always does this.
+
+## Get help or contribute
+
+If something does not work or you have an idea, [open an issue](https://github.com/joaovitorwoliveira/kindle-daily/issues/new/choose) and fill in the form. Issues are public, so remove email addresses and anything private from a log. Never paste your `.env` file.
+
+To change the code, read [how to contribute](CONTRIBUTING.md).
 
 ## License
 
