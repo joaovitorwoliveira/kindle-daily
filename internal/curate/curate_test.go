@@ -313,6 +313,61 @@ func TestManyStoriesAreReviewedInBatches(t *testing.T) {
 	}
 }
 
+func TestWeakDaysUseGoodStoriesFromTheLastDays(t *testing.T) {
+	db := openStore(t)
+	addStories(t, db, today, "a", "b", "c", "d", "e", "f", "weak")
+	editor := newEditor(map[string]int{"a": 9, "b": 9, "c": 9, "d": 9, "e": 8, "f": 7, "weak": 6, "new": 7})
+	edition, err := runEdition(t, db, editor, today)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertChosen(t, edition, "a", "b", "c", "d")
+
+	tomorrow := today.AddDate(0, 0, 1)
+	addStories(t, db, tomorrow, "new")
+	editor.reviewed = nil
+	edition, err = runEdition(t, db, editor, tomorrow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertChosen(t, edition, "e", "new", "f")
+	if want := []string{"new", "e", "f"}; !slices.Equal(editor.reviewed, want) {
+		t.Errorf("reviewed %v, want %v", editor.reviewed, want)
+	}
+	for _, story := range edition.Stories {
+		if story.Earlier != (story.Title != "new") {
+			t.Errorf("%s: earlier is %t", story.Title, story.Earlier)
+		}
+	}
+	stories, err := db.EditionStories(t.Context(), edition.Date)
+	if err != nil || len(stories) != 3 {
+		t.Errorf("the newspaper has %d stories, %v", len(stories), err)
+	}
+}
+
+func TestNewStoriesComeBeforeBetterEarlierOnes(t *testing.T) {
+	db := openStore(t)
+	addStories(t, db, today, "earlier")
+	tomorrow := today.AddDate(0, 0, 1)
+	addStories(t, db, tomorrow, "a", "b", "c", "d")
+	editor := newEditor(map[string]int{"earlier": 10, "a": 7, "b": 7, "c": 7, "d": 7})
+	edition, err := runEdition(t, db, editor, tomorrow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertChosen(t, edition, "a", "b", "c", "d")
+}
+
+func TestOldStoriesAreForgotten(t *testing.T) {
+	db := openStore(t)
+	addStories(t, db, today, "old")
+	edition, err := runEdition(t, db, nil, today.AddDate(0, 0, 8))
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertChosen(t, edition)
+}
+
 func TestTheNextDayDoesNotRepeatStoriesOrEvents(t *testing.T) {
 	db := openStore(t)
 	addStories(t, db, today, "a")

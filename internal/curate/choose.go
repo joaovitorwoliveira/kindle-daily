@@ -10,38 +10,63 @@ import (
 
 const minScore = 7
 
-func choose(waiting, done []store.Review, publishedEvents []string, places int) []store.Review {
-	usedEvents, inSection := map[string]bool{}, map[string]int{}
-	for _, event := range publishedEvents {
-		usedEvents[event] = true
-	}
-	use := func(review store.Review) {
-		usedEvents[review.Event] = true
-		inSection[strings.ToLower(review.Section)]++
-	}
-	for _, review := range done {
-		use(review)
-	}
-	var chosen []store.Review
-	for len(chosen) < places {
-		best, bestValue := -1, 0
-		for i, review := range waiting {
-			if review.Score < minScore || usedEvents[review.Event] {
-				continue
-			}
-			value := review.Score - inSection[strings.ToLower(review.Section)]
-			if best < 0 || value > bestValue || value == bestValue && review.Score > waiting[best].Score {
-				best, bestValue = i, value
-			}
-		}
-		if best < 0 {
-			break
-		}
-		chosen = append(chosen, waiting[best])
-		use(waiting[best])
-	}
-	return chosen
+type pool struct {
+	done    []store.Review
+	fresh   []store.Review
+	earlier []store.Review
 }
+
+type selection struct {
+	places     int
+	chosen     []store.Review
+	usedEvents map[string]bool
+	inSection  map[string]int
+}
+
+func choose(stories pool, publishedEvents []string, places int) []store.Review {
+	selected := selection{places: places, usedEvents: map[string]bool{}, inSection: map[string]int{}}
+	for _, event := range publishedEvents {
+		selected.usedEvents[event] = true
+	}
+	for _, review := range stories.done {
+		selected.count(review)
+	}
+	selected.fill(stories.fresh)
+	selected.fill(stories.earlier)
+	return selected.chosen
+}
+
+func (s *selection) fill(reviews []store.Review) {
+	for len(s.chosen) < s.places {
+		best, found := s.best(reviews)
+		if !found {
+			return
+		}
+		s.chosen = append(s.chosen, best)
+		s.count(best)
+	}
+}
+
+func (s *selection) best(reviews []store.Review) (best store.Review, found bool) {
+	bestValue := 0
+	for _, review := range reviews {
+		if review.Score < minScore || s.usedEvents[review.Event] {
+			continue
+		}
+		value := review.Score - s.inSection[sectionKey(review)]
+		if !found || value > bestValue || value == bestValue && review.Score > best.Score {
+			best, bestValue, found = review, value, true
+		}
+	}
+	return best, found
+}
+
+func (s *selection) count(review store.Review) {
+	s.usedEvents[review.Event] = true
+	s.inSection[sectionKey(review)]++
+}
+
+func sectionKey(review store.Review) string { return strings.ToLower(review.Section) }
 
 func sortByScore(reviews []store.Review) {
 	slices.SortStableFunc(reviews, func(a, b store.Review) int { return cmp.Compare(b.Score, a.Score) })

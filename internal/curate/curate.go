@@ -15,6 +15,7 @@ const (
 	maxConcurrent   = 3
 	reviewBatch     = 50
 	eventMemoryDays = 7
+	backlogWindow   = 7 * 24 * time.Hour
 )
 
 type Brief struct {
@@ -36,6 +37,7 @@ type Edition struct {
 type Story struct {
 	store.Candidate
 	Review  store.Review
+	Earlier bool
 	Summary *store.Summary
 	Err     error
 }
@@ -48,7 +50,7 @@ type summaryResult struct {
 
 func Run(ctx context.Context, db *store.Store, model ai.Model, brief Brief, runAt time.Time, window time.Duration) (Edition, error) {
 	edition := Edition{Date: runAt.Format(time.DateOnly)}
-	candidates, err := db.Candidates(ctx, runAt.Add(-window), edition.Date, minScore)
+	candidates, err := db.Candidates(ctx, runAt.Add(-max(window, backlogWindow)), edition.Date, minScore)
 	if err != nil {
 		return edition, err
 	}
@@ -61,11 +63,14 @@ func Run(ctx context.Context, db *store.Store, model ai.Model, brief Brief, runA
 		return edition, err
 	}
 
+	freshFrom := runAt.Add(-window)
 	byID := map[int64]store.Candidate{}
 	var pending []store.Candidate
 	for _, candidate := range candidates {
 		if candidate.HTML == "" {
-			edition.WithoutText++
+			if !candidate.LatestAt.Before(freshFrom) {
+				edition.WithoutText++
+			}
 			continue
 		}
 		byID[candidate.ItemID] = candidate
@@ -93,7 +98,8 @@ func Run(ctx context.Context, db *store.Store, model ai.Model, brief Brief, runA
 	if err != nil {
 		return edition, err
 	}
-	var ranked, waiting, done []store.Review
+	var ranked []store.Review
+	var stories pool
 	for _, candidate := range candidates {
 		review, reviewed := reviews[candidate.ItemID]
 		if !reviewed || candidate.HTML == "" {
@@ -101,13 +107,15 @@ func Run(ctx context.Context, db *store.Store, model ai.Model, brief Brief, runA
 		}
 		ranked = append(ranked, review)
 		if _, summarized := summaries[candidate.ItemID]; summarized {
-			done = append(done, review)
+			stories.done = append(stories.done, review)
+		} else if candidate.LatestAt.Before(freshFrom) {
+			stories.earlier = append(stories.earlier, review)
 		} else {
-			waiting = append(waiting, review)
+			stories.fresh = append(stories.fresh, review)
 		}
 	}
 	sortByScore(ranked)
-	chosen := choose(waiting, done, events, brief.MaxStories-len(summaries))
+	chosen := choose(stories, events, brief.MaxStories-len(summaries))
 	failures := map[int64]error{}
 	lead := leadStory(ranked, chosen, summaries)
 	for result := range summarizeAll(ctx, model, brief, chosen, byID, lead) {
@@ -127,7 +135,8 @@ func Run(ctx context.Context, db *store.Store, model ai.Model, brief Brief, runA
 	}
 
 	for _, review := range ranked {
-		story := Story{Candidate: byID[review.ItemID], Review: review, Err: failures[review.ItemID]}
+		candidate := byID[review.ItemID]
+		story := Story{Candidate: candidate, Review: review, Earlier: candidate.LatestAt.Before(freshFrom), Err: failures[review.ItemID]}
 		if summary, done := summaries[review.ItemID]; done {
 			story.Summary = &summary
 		}
