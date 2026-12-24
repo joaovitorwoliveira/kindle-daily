@@ -35,7 +35,7 @@ printf '%s\n' "$@" > "$folder/args"
 
 func setPaidKeys(t *testing.T) {
 	t.Helper()
-	for _, name := range []string{"ANTHROPIC_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "CLAUDE_CODE_USE_BEDROCK", "AWS_SECRET_ACCESS_KEY"} {
+	for _, name := range []string{"ANTHROPIC_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENAI_API_KEY", "CODEX_API_KEY", "CLAUDE_CODE_USE_BEDROCK", "AWS_SECRET_ACCESS_KEY"} {
 		t.Setenv(name, "paid-key")
 	}
 	t.Setenv("CLAUDE_CODE_OAUTH_TOKEN", "claude-login")
