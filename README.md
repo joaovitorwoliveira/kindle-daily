@@ -372,11 +372,11 @@ The tests use invented feeds, pages, and AI answers, and a local mail server. Th
 
 To also check the EPUB with [EPUBCheck](https://github.com/w3c/epubcheck), which needs Java, set `EPUBCHECK_JAR` to the path of `epubcheck.jar`. CI always does this.
 
-## Get help
+## Get help or contribute
 
-If something does not work, [open an issue](https://github.com/joaovitorwoliveira/kindle-daily/issues). Say what you did, the message you saw, the AI you use, and the result of `git describe --tags --always`, which is your version.
+If something does not work or you have an idea, [open an issue](https://github.com/joaovitorwoliveira/kindle-daily/issues/new/choose) and fill in the form. Issues are public, so remove email addresses and anything private from a log. Never paste your `.env` file.
 
-Issues are public. Before you paste a log, remove email addresses and anything private. Never paste your `.env` file.
+To change the code, read [how to contribute](CONTRIBUTING.md).
 
 ## License
 
