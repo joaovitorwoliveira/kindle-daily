@@ -1,0 +1,24 @@
+name = "Spanish"
+long_date = "{weekday}, {day} de {month} de {year}"
+short_date = "{day} de {month}"
+weekdays = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"]
+months = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
+
+[edition]
+front_page = "Portada"
+contents = "Índice"
+one_story = "1 noticia"
+many_stories = "{number} noticias"
+one_minute = "1 minuto de lectura"
+many_minutes = "{number} minutos de lectura"
+story_minutes = "{number} min de lectura"
+
+[notice]
+subject_missing = "hoy no hay edición"
+subject_incomplete = "un problema con la edición de hoy"
+missing = "La edición de hoy no se envió a tu Kindle."
+incomplete = "La edición de hoy se envió a tu Kindle, pero algo salió mal. Puede faltar una noticia o el correo con los enlaces."
+problem = "Qué salió mal"
+details = "Para ver los detalles, ejecuta esto en la carpeta del proyecto:"
+retry = "Después de corregirlo, este comando crea la edición de hoy:"
+next = "La próxima edición se intentará a la hora habitual."
