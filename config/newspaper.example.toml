@@ -11,6 +11,10 @@ language = "en"
 # The most stories in one edition. Some days have fewer.
 max_stories = 4
 
+# Optional: a subject that keeps one place in every edition.
+# Remove the "#" to use it.
+# every_day = "System Design"
+
 # The length of the summaries, in words. The first story can be longer.
 # About 230 words take one minute to read.
 lead_words = 650
