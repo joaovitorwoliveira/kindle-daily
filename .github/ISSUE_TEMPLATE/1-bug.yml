@@ -1,0 +1,54 @@
+name: Something does not work
+description: Report a bug or a problem with the setup.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public. Remove email addresses, tokens, and anything private. Never paste your `.env` file.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Say what you expected too.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see the same problem?
+      description: The commands you ran, in order. If it happened in the daily job, say so.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Message or log
+      description: Copy the part with the problem, without private data.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The result of `git describe --tags --always`.
+    validations:
+      required: true
+  - type: dropdown
+    id: ai
+    attributes:
+      label: Which AIs are in your list?
+      multiple: true
+      options:
+        - Antigravity
+        - Claude
+        - Codex
+        - None yet
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Where does it run?
+      description: The system, and Docker or Go.
+      placeholder: Ubuntu 24.04, Docker
+    validations:
+      required: true
