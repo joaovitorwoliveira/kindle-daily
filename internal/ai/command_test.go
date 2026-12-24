@@ -96,7 +96,7 @@ func TestClaudeUsesTheSubscriptionWithoutTools(t *testing.T) {
 }
 
 func TestProgramsReportLoginLimitsAndMissingInstall(t *testing.T) {
-	models := map[string]Model{"agy": Antigravity{Model: "neon"}, "claude": Claude{Model: "sonnet"}}
+	models := map[string]Model{"agy": Antigravity{Model: "neon"}, "claude": Claude{Model: "sonnet"}, "codex": Codex{Model: "sol"}}
 	for name, model := range models {
 		installFake(t, name, `echo "Not logged in" >&2; exit 1`)
 		if _, err := model.Ask(t.Context(), Request{}); !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), "Not logged in") {
