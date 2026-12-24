@@ -3,13 +3,19 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/joaovitorwoliveira/kindle-daily/internal/ai"
 	"github.com/joaovitorwoliveira/kindle-daily/internal/feed"
 )
 
-const source = "[[sources]]\nname = \"Runway\"\nfeed = \"https://runway.example/rss\"\n"
+const claude = "[[ai]]\nuse = \"claude\"\n"
+
+const source = claude + runway
+
+const runway = "[[sources]]\nname = \"Runway\"\nfeed = \"https://runway.example/rss\"\n"
 
 func readText(t *testing.T, text string) (Newspaper, error) {
 	t.Helper()
@@ -39,6 +45,17 @@ func TestLimitsAreOptional(t *testing.T) {
 	}
 }
 
+func TestTheAIOrderIsKept(t *testing.T) {
+	newspaper, err := readText(t, "name = \"News\"\n"+claude+"model = \"claude-custom\"\n[[ai]]\nuse = \"antigravity\"\n"+source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []ai.Choice{{Use: "claude", Model: "claude-custom"}, {Use: "antigravity"}, {Use: "claude"}}
+	if !slices.Equal(newspaper.AI, want) {
+		t.Errorf("got %+v, want %+v", newspaper.AI, want)
+	}
+}
+
 func TestInvalidSettingsAreExplained(t *testing.T) {
 	const name = "name = \"News\"\n"
 	tests := map[string]struct{ text, want string }{
@@ -49,11 +66,15 @@ func TestInvalidSettingsAreExplained(t *testing.T) {
 		"no stories":         {name + "max_stories = 0\n" + source, "max_stories must be"},
 		"short summaries":    {name + "story_words = 10\n" + source, "story_words must be"},
 		"lead is shorter":    {name + "lead_words = 300\n" + source, "lead_words must be"},
-		"no sources":         {name, "at least one [[sources]]"},
-		"repeated source":    {name + source + source, `two sources have the name "Runway"`},
+		"no sources":         {name + claude, "at least one [[sources]]"},
+		"repeated source":    {name + source + runway, `two sources have the name "Runway"`},
 		"feed is not a link": {name + "[[sources]]\nname = \"A\"\nfeed = \"runway.example\"\n", "source 1 needs a feed"},
 		"misspelled setting": {name + "max_storys = 3\n" + source, "unknown setting max_storys"},
 		"misspelled feed":    {name + "[[sources]]\nname = \"A\"\nurl = \"https://a.example\"\n", "unknown setting sources.url"},
+		"no ai":              {name + runway, "at least one [[ai]]"},
+		"unknown ai":         {name + "[[ai]]\nuse = \"clod\"\n" + runway, "ai 1: use must be one of"},
+		"repeated ai":        {name + claude + "model = \"claude-sonnet-5-6\"\n" + source, "ai 2 repeats claude"},
+		"misspelled ai":      {name + claude + "modle = \"a\"\n" + runway, "unknown setting ai.modle"},
 		"broken file":        {"name = News\n", "line 1"},
 	}
 	for name, test := range tests {

@@ -11,6 +11,16 @@ max_stories = 4
 lead_words = 650
 story_words = 450
 
+# The AI subscriptions you have: "antigravity" or "claude".
+# The first one does the work. The next ones enter only if it fails.
+# After a change here, run: docker compose build
+
+[[ai]]
+use = "antigravity"
+
+[[ai]]
+use = "claude"
+
 # Where the news comes from. Each site needs an RSS or Atom feed.
 # To add one, copy the three lines of a source.
 

@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/BurntSushi/toml"
+	"github.com/joaovitorwoliveira/kindle-daily/internal/ai"
 	"github.com/joaovitorwoliveira/kindle-daily/internal/epub"
 	"github.com/joaovitorwoliveira/kindle-daily/internal/feed"
 )
@@ -26,6 +27,7 @@ type Newspaper struct {
 	MaxStories int           `toml:"max_stories"`
 	LeadWords  int           `toml:"lead_words"`
 	StoryWords int           `toml:"story_words"`
+	AI         []ai.Choice   `toml:"ai"`
 	Sources    []feed.Source `toml:"sources"`
 }
 
@@ -62,6 +64,17 @@ func (n Newspaper) problems() []error {
 	report(n.MaxStories >= 1 && n.MaxStories <= mostStories, "max_stories must be from 1 to %d", mostStories)
 	report(n.StoryWords >= fewestWords && n.StoryWords <= mostWords, "story_words must be from %d to %d", fewestWords, mostWords)
 	report(n.LeadWords >= n.StoryWords && n.LeadWords <= mostWords, "lead_words must be from story_words to %d", mostWords)
+	report(len(n.AI) > 0, "add at least one [[ai]]")
+	chosen := map[ai.Choice]bool{}
+	for i, choice := range n.AI {
+		if err := choice.Check(); err != nil {
+			problems = append(problems, fmt.Errorf("ai %d: %w", i+1, err))
+			continue
+		}
+		choice = choice.WithDefaultModel()
+		report(!chosen[choice], "ai %d repeats %s with the same model", i+1, choice.Use)
+		chosen[choice] = true
+	}
 	report(len(n.Sources) > 0, "add at least one [[sources]]")
 	used := map[string]bool{}
 	for i, source := range n.Sources {

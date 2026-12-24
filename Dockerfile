@@ -2,18 +2,26 @@ FROM golang:1.27.5 AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
-COPY . .
+COPY cmd cmd
+COPY internal internal
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/kindle-daily ./cmd/kindle-daily
+COPY config/newspaper.toml config/newspaper.toml
+RUN /out/kindle-daily ai > /out/chosen && sort -o /out/ai /out/chosen
 
 FROM debian:13-slim AS programs
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl
 RUN mkdir /programs
-RUN curl -fsSL https://claude.ai/install.sh -o /tmp/claude.sh \
-    && bash /tmp/claude.sh 2.1.357 \
-    && cp -L /root/.local/bin/claude /programs/claude
-RUN curl -fsSL https://antigravity.google/cli/install.sh -o /tmp/agy.sh \
-    && bash /tmp/agy.sh \
-    && cp -L /root/.local/bin/agy /programs/agy
+COPY --from=build /out/ai /tmp/ai
+RUN if grep -qx claude /tmp/ai; then \
+        curl -fsSL https://claude.ai/install.sh -o /tmp/claude.sh \
+        && bash /tmp/claude.sh 2.1.357 \
+        && cp -L /root/.local/bin/claude /programs/claude; \
+    fi
+RUN if grep -qx antigravity /tmp/ai; then \
+        curl -fsSL https://antigravity.google/cli/install.sh -o /tmp/agy.sh \
+        && bash /tmp/agy.sh \
+        && cp -L /root/.local/bin/agy /programs/agy; \
+    fi
 
 FROM debian:13-slim
 RUN apt-get update \
