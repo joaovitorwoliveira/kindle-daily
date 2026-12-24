@@ -26,8 +26,8 @@ func readText(t *testing.T, text string) (Newspaper, error) {
 	return Read(path)
 }
 
-func TestIncludedFileIsValid(t *testing.T) {
-	if _, err := Read("../../config/newspaper.toml"); err != nil {
+func TestExampleIsValid(t *testing.T) {
+	if _, err := Read("../../config/newspaper.example.toml"); err != nil {
 		t.Error(err)
 	}
 }
@@ -99,7 +99,7 @@ func TestInvalidSettingsAreExplained(t *testing.T) {
 
 func TestMissingFileIsExplained(t *testing.T) {
 	_, err := Read(filepath.Join(t.TempDir(), "none.toml"))
-	if err == nil || !strings.Contains(err.Error(), "README") {
+	if err == nil || !strings.Contains(err.Error(), "config/newspaper.example.toml") {
 		t.Errorf("got %v", err)
 	}
 }

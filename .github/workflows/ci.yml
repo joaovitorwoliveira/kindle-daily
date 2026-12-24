@@ -40,6 +40,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - run: cp config/newspaper.example.toml config/newspaper.toml
       - run: docker compose build
       - name: Check that the database survives between containers, without internet
         run: |
