@@ -73,7 +73,7 @@ docker compose run --rm --entrypoint codex kindle-daily login status
 
 **5. Create a first edition**
 
-Run `curate`, then `epub`. Show the person which stories were chosen and why, and where the file is in `editions`. Adjust the sources and the profile if they do not like the result. A new profile applies only to stories without a score.
+Run `curate`, then `epub`. Show the person which stories were chosen and why, and where the file is in `editions`. Adjust the sources and the profile if they do not like the result. The stories of today keep their scores, so the changes apply from the next edition.
 
 **6. Set up the email**
 
