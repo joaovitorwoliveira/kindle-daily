@@ -46,7 +46,7 @@ type summaryResult struct {
 
 func Run(ctx context.Context, db *store.Store, model ai.Model, brief Brief, runAt time.Time, window time.Duration) (Edition, error) {
 	edition := Edition{Date: runAt.Format(time.DateOnly)}
-	candidates, err := db.Candidates(ctx, runAt.Add(-window), edition.Date)
+	candidates, err := db.Candidates(ctx, runAt.Add(-window), edition.Date, minScore)
 	if err != nil {
 		return edition, err
 	}

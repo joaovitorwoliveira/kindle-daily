@@ -8,11 +8,12 @@ import (
 )
 
 type Candidate struct {
-	ItemID int64
-	Source string
-	Title  string
-	URL    string
-	HTML   string
+	ItemID   int64
+	Source   string
+	Title    string
+	URL      string
+	HTML     string
+	LatestAt time.Time
 }
 
 type Review struct {
@@ -43,20 +44,21 @@ type EditionStory struct {
 	URL      string
 }
 
-func (s *Store) Candidates(ctx context.Context, cutoff time.Time, edition string) ([]Candidate, error) {
+func (s *Store) Candidates(ctx context.Context, cutoff time.Time, edition string, minScore int) ([]Candidate, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		WITH recent AS (
 			SELECT item_id, MAX(COALESCE(published_at, collected_at)) AS latest
 			FROM occurrences GROUP BY item_id
 		)
 		SELECT o.item_id, o.source, o.title, o.url,
-			CASE WHEN o.text_kind = ?1 THEN o.text ELSE COALESCE(a.html, '') END
+			CASE WHEN o.text_kind = ?1 THEN o.text ELSE COALESCE(a.html, '') END, r.latest
 		FROM recent r JOIN occurrences o ON o.id = (
 			SELECT id FROM occurrences WHERE item_id = r.item_id ORDER BY text_kind = ?1 DESC, id LIMIT 1
 		) LEFT JOIN articles a ON a.item_id = o.item_id
 		WHERE r.latest >= ?2
 			AND NOT EXISTS (SELECT 1 FROM summaries s WHERE s.item_id = o.item_id AND s.edition <> ?3)
-		ORDER BY r.latest DESC, o.item_id`, feed.TextFull, formatTime(cutoff), edition)
+			AND NOT EXISTS (SELECT 1 FROM reviews v WHERE v.item_id = o.item_id AND v.edition <> ?3 AND v.score < ?4)
+		ORDER BY r.latest DESC, o.item_id`, feed.TextFull, formatTime(cutoff), edition, minScore)
 	if err != nil {
 		return nil, err
 	}
@@ -64,7 +66,11 @@ func (s *Store) Candidates(ctx context.Context, cutoff time.Time, edition string
 	var candidates []Candidate
 	for rows.Next() {
 		var c Candidate
-		if err := rows.Scan(&c.ItemID, &c.Source, &c.Title, &c.URL, &c.HTML); err != nil {
+		var latest string
+		if err := rows.Scan(&c.ItemID, &c.Source, &c.Title, &c.URL, &c.HTML, &latest); err != nil {
+			return nil, err
+		}
+		if c.LatestAt, err = time.Parse(timeFormat, latest); err != nil {
 			return nil, err
 		}
 		candidates = append(candidates, c)

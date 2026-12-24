@@ -71,7 +71,7 @@ func saveCuration(t *testing.T, path string, scores map[string]int) {
 		t.Fatal(err)
 	}
 	edition := runAt.Format(time.DateOnly)
-	candidates, err := db.Candidates(t.Context(), runAt.Add(-24*time.Hour), edition)
+	candidates, err := db.Candidates(t.Context(), runAt.Add(-24*time.Hour), edition, 7)
 	if err != nil {
 		t.Fatal(err)
 	}
