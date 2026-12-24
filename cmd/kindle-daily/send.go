@@ -80,7 +80,7 @@ func deliver(ctx context.Context, db *store.Store, account mail.Account, edition
 
 func newDeliveries(settings settings, runAt time.Time, stories []store.EditionStory) ([]delivery, error) {
 	var file bytes.Buffer
-	book := newBook(settings.newspaper.Name, runAt, stories)
+	book := newBook(settings.newspaper, runAt, stories)
 	if err := epub.Write(&file, book); err != nil {
 		return nil, err
 	}

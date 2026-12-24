@@ -13,6 +13,7 @@ import (
 
 	"github.com/joaovitorwoliveira/kindle-daily/internal/config"
 	"github.com/joaovitorwoliveira/kindle-daily/internal/feed"
+	"github.com/joaovitorwoliveira/kindle-daily/internal/language"
 	"github.com/joaovitorwoliveira/kindle-daily/internal/store"
 )
 
@@ -45,8 +46,12 @@ func serveArticles(t *testing.T) *httptest.Server {
 }
 
 func testSettings(db string) settings {
+	english, err := language.Find(language.Default)
+	if err != nil {
+		panic(err)
+	}
 	return settings{
-		newspaper: config.Newspaper{Name: "Test News", MaxStories: 4, LeadWords: 650, StoryWords: 450},
+		newspaper: config.Newspaper{Name: "Test News", Language: english, MaxStories: 4, LeadWords: 650, StoryWords: 450},
 		db:        db,
 		editions:  filepath.Join(filepath.Dir(db), "editions"),
 	}

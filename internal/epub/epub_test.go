@@ -15,11 +15,22 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/joaovitorwoliveira/kindle-daily/internal/language"
 )
+
+func inLanguage(code string) language.Language {
+	found, err := language.Find(code)
+	if err != nil {
+		panic(err)
+	}
+	return found
+}
 
 func sampleBook() Book {
 	return Book{
 		Name:        "Fast & Curious",
+		Language:    inLanguage("en"),
 		CollectedAt: time.Date(2026, 12, 22, 9, 30, 0, 0, time.UTC),
 		Stories: []Story{
 			{Section: "R&D <Lab>", Headline: `Fast & "safe" <script> 🚀`, Deck: "Less <b>noise</b>.", Source: "Q&A Blog", Paragraphs: []string{"One < two.", "It's \x00\x0bdone. See https://news.example/a."}},
@@ -105,6 +116,19 @@ func TestNameAppearsInTheLibraryAndOnTheFrontPage(t *testing.T) {
 	assertContains(t, pages["EPUB/front.xhtml"], `<p class="name">Fast &amp; Curious</p>`)
 }
 
+func TestFixedTextsFollowTheLanguage(t *testing.T) {
+	book := sampleBook()
+	book.Language = inLanguage("pt-BR")
+	pages := unzip(t, render(t, book))
+	assertContains(t, pages["EPUB/package.opf"], "<dc:language>pt-BR</dc:language>", "Fast &amp; Curious, 22 de dezembro</dc:title>")
+	assertContains(t, pages["EPUB/front.xhtml"], "2 notícias · 1 minuto de leitura", "Terça-feira, 22 de dezembro de 2026", "Blog · 1 min de leitura")
+	assertContains(t, pages["EPUB/nav.xhtml"], "<h1>Sumário</h1>", ">Primeira página</a>")
+	assertContains(t, pages["EPUB/story-0.xhtml"], "Blog · 1 min de leitura")
+	for _, page := range []string{"front", "nav", "story-0", "story-1"} {
+		assertContains(t, pages["EPUB/"+page+".xhtml"], `xml:lang="pt-BR" lang="pt-BR"`)
+	}
+}
+
 func TestFileNameIsSafeOnEveryComputer(t *testing.T) {
 	for name, want := range map[string]string{
 		"The Morning News":  "the-morning-news-2026-12-22.epub",
@@ -177,11 +201,15 @@ func TestEPUBCheckAcceptsFile(t *testing.T) {
 	if checker == "" {
 		t.Skip("EPUBCHECK_JAR is not set")
 	}
-	path := filepath.Join(t.TempDir(), "sample.epub")
-	if err := os.WriteFile(path, render(t, sampleBook()), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if output, err := exec.Command("java", "-jar", checker, "--failonwarnings", path).CombinedOutput(); err != nil {
-		t.Errorf("%v\n%s", err, output)
+	for _, code := range language.Codes() {
+		book := sampleBook()
+		book.Language = inLanguage(code)
+		path := filepath.Join(t.TempDir(), code+".epub")
+		if err := os.WriteFile(path, render(t, book), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if output, err := exec.Command("java", "-jar", checker, "--failonwarnings", path).CombinedOutput(); err != nil {
+			t.Errorf("%s: %v\n%s", code, err, output)
+		}
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/joaovitorwoliveira/kindle-daily/internal/config"
 	"github.com/joaovitorwoliveira/kindle-daily/internal/epub"
 	"github.com/joaovitorwoliveira/kindle-daily/internal/store"
 )
@@ -29,7 +30,7 @@ func createEdition(ctx context.Context, settings settings, out io.Writer) error 
 		fmt.Fprintf(out, noStories, runAt.Format(time.DateOnly))
 		return nil
 	}
-	book := newBook(settings.newspaper.Name, runAt, stories)
+	book := newBook(settings.newspaper, runAt, stories)
 	path := filepath.Join(settings.editions, book.FileName())
 	if err := saveBook(path, book); err != nil {
 		return fmt.Errorf("save edition: %w", err)
@@ -47,8 +48,8 @@ func latestEdition(ctx context.Context, db *store.Store) (time.Time, []store.Edi
 	return runAt, stories, err
 }
 
-func newBook(name string, runAt time.Time, stories []store.EditionStory) epub.Book {
-	book := epub.Book{Name: name, CollectedAt: runAt}
+func newBook(newspaper config.Newspaper, runAt time.Time, stories []store.EditionStory) epub.Book {
+	book := epub.Book{Name: newspaper.Name, Language: newspaper.Language, CollectedAt: runAt}
 	for _, story := range stories {
 		book.Stories = append(book.Stories, epub.Story{
 			Section:    story.Section,
