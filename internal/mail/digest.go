@@ -5,6 +5,8 @@ import (
 	"html/template"
 	"strings"
 	"time"
+
+	"github.com/joaovitorwoliveira/kindle-daily/internal/language"
 )
 
 //go:embed digest.html
@@ -13,9 +15,10 @@ var digestSource string
 var digestTemplate = template.Must(template.New("digest").Parse(digestSource))
 
 type Digest struct {
-	Name  string
-	Date  time.Time
-	Links []Link
+	Name     string
+	Language language.Language
+	Date     time.Time
+	Links    []Link
 }
 
 type Link struct {

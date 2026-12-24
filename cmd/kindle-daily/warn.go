@@ -13,6 +13,7 @@ import (
 func warnReader(ctx context.Context, settings settings, startedAt time.Time, problem error, out io.Writer) error {
 	notice := mail.Notice{
 		Name:     settings.newspaper.Name,
+		Language: settings.newspaper.Language,
 		Date:     startedAt,
 		OnKindle: reachedKindle(ctx, settings.db, startedAt),
 		Problem:  problem.Error(),
