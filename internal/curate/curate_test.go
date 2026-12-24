@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -26,6 +27,7 @@ type fakeEditor struct {
 	reviewed     []string
 	published    []string
 	targets      map[string]int
+	languages    []string
 }
 
 func (f *fakeEditor) Ask(_ context.Context, request ai.Request) (ai.Reply, error) {
@@ -38,6 +40,7 @@ func (f *fakeEditor) Ask(_ context.Context, request ai.Request) (ai.Reply, error
 			return ai.Reply{}, err
 		}
 		f.published = input.PublishedEvents
+		f.languages = append(f.languages, input.Language)
 		var reviews []map[string]any
 		for _, story := range input.Stories {
 			f.reviewed = append(f.reviewed, story.Title)
@@ -56,6 +59,7 @@ func (f *fakeEditor) Ask(_ context.Context, request ai.Request) (ai.Reply, error
 			return ai.Reply{}, err
 		}
 		f.targets[input.Title] = input.TargetWords
+		f.languages = append(f.languages, input.Language)
 		if f.failing[input.Title] {
 			return ai.Reply{}, errors.New("no summary")
 		}
@@ -84,7 +88,7 @@ func openStore(t *testing.T) *store.Store {
 	return db
 }
 
-var brief = Brief{Profile: "Reader", MaxStories: 4, LeadWords: 650, StoryWords: 450}
+var brief = Brief{Profile: "Reader", Language: "English", MaxStories: 4, LeadWords: 650, StoryWords: 450}
 
 var today = time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
 
@@ -167,6 +171,20 @@ func TestBriefSetsTheNumberAndLengthOfTheStories(t *testing.T) {
 	editor.scores["d"] = 9
 	if _, err := Run(t.Context(), db, editor, short, today.AddDate(0, 0, 1), 24*time.Hour); err == nil {
 		t.Error("a summary of 400 words was accepted for a target of 200")
+	}
+}
+
+func TestTheModelKnowsTheLanguage(t *testing.T) {
+	db := openStore(t)
+	addStories(t, db, today, "Best")
+	editor := newEditor(map[string]int{"Best": 9})
+	spanish := brief
+	spanish.Language = "Spanish"
+	if _, err := Run(t.Context(), db, editor, spanish, today, 24*time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"Spanish", "Spanish"}; !slices.Equal(editor.languages, want) {
+		t.Errorf("got languages %q, want %q", editor.languages, want)
 	}
 }
 

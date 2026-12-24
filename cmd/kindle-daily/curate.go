@@ -30,6 +30,7 @@ func curateNews(ctx context.Context, settings settings, model ai.Model, window t
 	}
 	edition, err := curate.Run(ctx, db, model, curate.Brief{
 		Profile:    profile,
+		Language:   settings.newspaper.Language.Name,
 		MaxStories: settings.newspaper.MaxStories,
 		LeadWords:  settings.newspaper.LeadWords,
 		StoryWords: settings.newspaper.StoryWords,
