@@ -277,6 +277,8 @@ git pull
 docker compose up -d --build
 ```
 
+The second command also starts the daily job. If you did not turn it on yet, run `docker compose build` instead.
+
 Your settings, your news, and your logins stay as they are. New settings are optional and appear in `config/newspaper.example.toml`.
 
 ### Run it with Go

@@ -5,7 +5,7 @@ RUN go mod download
 COPY cmd cmd
 COPY internal internal
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/kindle-daily ./cmd/kindle-daily
-COPY config/newspaper.toml config/newspaper.toml
+COPY config config
 RUN /out/kindle-daily ai > /out/chosen && sort -o /out/ai /out/chosen
 
 FROM debian:13-slim AS programs
@@ -35,7 +35,7 @@ RUN apt-get update \
     && useradd --uid 65532 --no-create-home --home-dir /login reader \
     && install -d -o reader -g reader /data /editions /login /config
 COPY --from=programs /programs/ /usr/local/bin/
-COPY --chmod=644 config/newspaper.toml /config/newspaper.toml
+COPY --from=build --chmod=644 /src/config/newspaper.toml /config/newspaper.toml
 COPY --from=build /out/kindle-daily /usr/local/bin/kindle-daily
 ENV HOME=/login \
     KINDLE_DAILY_DB=/data/kindle-daily.db \
