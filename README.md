@@ -16,7 +16,7 @@
 ![The daily job collects news from sites and blogs, chooses the best stories, summarizes them, and sends the newspaper to the Kindle and the links by email](docs/how-it-works.png)
 
 1. **Collect:** it reads the feeds of the sites and blogs you list, and fetches the full article when a feed has only a summary.
-2. **Choose:** the AI scores each new story against your profile. Only the best ones enter the newspaper, and it avoids filling the day with a single subject.
+2. **Choose:** the AI scores each new story against your profile. Only the best ones enter the newspaper, and it avoids filling the day with a single subject. On a weak day, good stories from the last 7 days that did not fit before fill the free places.
 3. **Summarize:** the AI writes a short text from each full article, so you can follow the story without opening it.
 4. **Send:** the program builds the EPUB and emails it to your Kindle. You get a second email with the links to the original articles.
 
@@ -57,7 +57,7 @@ Check that Git and Docker with Compose work on the computer that will run it. Th
 
 **3. Write the two files**
 
-- `config/newspaper.toml`: copy `config/newspaper.example.toml`, then set the name, the language, the `[[ai]]` list, and the sources. List only the plans the person has, with the main one first. Find the RSS or Atom feed of each site and suggest others that match the answers. Aim for at least 8 sources that publish full articles, so that most days have enough good stories. About 230 words take one minute to read, so choose `max_stories`, `lead_words`, and `story_words` to fit the reading time.
+- `config/newspaper.toml`: copy `config/newspaper.example.toml`, then set the name, the language, the `[[ai]]` list, and the sources. List only the plans the person has, with the main one first. Find the RSS or Atom feed of each site and suggest others that match the answers. Aim for at least 8 sources that publish full articles, so that most days have enough good stories. If the person wants to learn about one subject every day, set `every_day`. About 230 words take one minute to read, so choose `max_stories`, `lead_words`, and `story_words` to fit the reading time.
 - `config/profile.md`: copy `config/profile.example.md` and rewrite it with the answers. Show it to the person.
 
 Run `docker compose build`, then `docker compose run --rm kindle-daily collect`. This is the real test of a feed: some sites refuse `curl` or a browser name but accept this program. Replace any source that fails, then run it again. If a site the person likes has no feed, tell them and suggest another.
@@ -143,6 +143,7 @@ feed = "https://wwd.com/feed/"
 - To add a language, copy a file in [`internal/language/files`](internal/language/files), name it with the [language code](https://www.w3.org/International/articles/language-tags/), and translate the texts. Then run `docker compose build`. The cover font has only the Latin and Cyrillic alphabets.
 - `[[ai]]` says which AI plan to use. See [Set up the AI](#set-up-the-ai).
 - Each source needs an RSS or Atom feed. To find one, search the web for the name of the site and "RSS".
+- `every_day = "System Design"` keeps one place in every edition for the best story about that subject. It can be new or from the last 7 days. If no story about it has a score of 7 or more, the place goes to another subject. Write the name in the language of the newspaper, and choose sources that publish about it. It is optional.
 - `lead_words` is for the first story and `story_words` is for the others. Short articles get shorter summaries.
 - `max_stories`, `lead_words`, and `story_words` are optional. The defaults are 4, 650, and 450.
 - The name can have up to 40 characters, in the Latin or Cyrillic alphabet. The program draws it on the cover.
@@ -301,14 +302,14 @@ The usual order is `collect`, `curate`, `epub`, and `send`. `daily` does all of 
 <summary><strong>All commands and settings</strong></summary>
 
 - `collect` downloads the feeds and saves stories from the last 7 days. When a feed has only a summary, it also fetches the original page and saves the article. If you run it again, it adds only what is new.
-- `curate` scores the stories from the day before the last collection, keeps up to `max_stories` with a score of 7 or more, and summarizes them. Each story already chosen from a section takes one point from the next ones in that section, so one subject does not fill the newspaper. It shows the reason for every choice. If you run it again, it reuses what is ready and retries only what failed. A change in your profile applies only to stories without a score.
+- `curate` scores the stories from the last 7 days, keeps up to `max_stories` with a score of 7 or more, and summarizes them. Stories from the day before the last collection come first, and earlier ones that were not published fill the free places. A story with a score under 7 is not scored again on another day, so the first edition uses more of your AI plan than the next ones. Each story already chosen from a section takes one point from the next ones in that section, so one subject does not fill the newspaper. It shows the reason for every choice. If you run it again, it reuses what is ready and retries only what failed. A change in your profile applies from the next edition, but it does not bring back stories that had a score under 7.
 - `ai` lists the AIs in your settings. The Docker build uses it to know what to download.
 - `preview` reads the database and never uses the network.
 - `epub` creates a file such as `the-morning-news-2026-12-23.epub`, named after your newspaper, with the stories that `curate` chose for the last collection, best first. It never uses the network or the AI. If no story was chosen, it creates no file. If you run it again, it replaces the file with the same date.
 - `send` emails the edition from the last collection. It does not need `epub` first. Each edition goes only once to the Kindle and once to your email, and a new run retries only what failed. `send -again` sends both again.
 - `daily` runs `collect`, `curate`, and `send`. It tries each step up to 3 times, 5 minutes apart. If some summaries still fail, it sends the stories that are ready.
 - `daily -at HH:MM` keeps running and does this every day at that time. It does not make up for a day when it was off at that time. When a step still fails after the last try, it emails the reason to you.
-- `-days N` changes the window of `collect`, `curate`, and `preview`. The default is 1 for `curate` and 7 for the others.
+- `-days N` changes the window of `collect`, `curate`, and `preview`. The default is 7. For `curate`, it is the age of the stories that come first, and the default is 1.
 - `KINDLE_DAILY_DB` sets the database path. The default is `kindle-daily.db` in the current directory. The Docker image already sets it to a file in the volume.
 - `KINDLE_DAILY_EDITIONS` sets the folder for the EPUB files. The default is `editions`.
 - `KINDLE_DAILY_CONFIG` sets the path of the newspaper settings. The default is `config/newspaper.toml`.
