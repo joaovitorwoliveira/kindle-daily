@@ -7,6 +7,8 @@ import (
 	"fmt"
 )
 
+const claudeLogin = "CLAUDE_CODE_OAUTH_TOKEN"
+
 type Claude struct{ Model string }
 
 type claudeResult struct {
@@ -23,11 +25,11 @@ type claudeResult struct {
 }
 
 func (c Claude) Ask(ctx context.Context, request Request) (Reply, error) {
-	output, err := runCommand(ctx, "claude", []string{
+	output, err := program{name: "claude", args: []string{
 		"-p", "--model", c.Model, "--effort", "medium", "--tools", "", "--strict-mcp-config",
 		"--setting-sources", "", "--disable-slash-commands", "--no-session-persistence",
 		"--system-prompt", request.Instructions, "--output-format", "json", "--json-schema", request.Schema,
-	}, request.Input, "")
+	}, input: request.Input}.run(ctx)
 	if err != nil {
 		return Reply{}, fmt.Errorf("%s: %w", c.Model, err)
 	}

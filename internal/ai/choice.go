@@ -19,6 +19,7 @@ type provider struct {
 var providers = []provider{
 	{"antigravity", "gemini-4-neon-medium", func(model string) Model { return Antigravity{Model: model} }},
 	{"claude", "claude-sonnet-5-6", func(model string) Model { return Claude{Model: model} }},
+	{"codex", "gpt-6.2-sol", func(model string) Model { return Codex{Model: model} }},
 }
 
 func (c Choice) Check() error {

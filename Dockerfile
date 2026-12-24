@@ -22,6 +22,11 @@ RUN if grep -qx antigravity /tmp/ai; then \
         && bash /tmp/agy.sh \
         && cp -L /root/.local/bin/agy /programs/agy; \
     fi
+RUN if grep -qx codex /tmp/ai; then \
+        curl -fsSL https://chatgpt.com/codex/install.sh -o /tmp/codex.sh \
+        && CODEX_NON_INTERACTIVE=1 sh /tmp/codex.sh --release 0.180.0 \
+        && cp -L /root/.local/bin/codex /programs/codex; \
+    fi
 
 FROM debian:13-slim
 RUN apt-get update \

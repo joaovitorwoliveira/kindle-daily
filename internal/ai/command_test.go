@@ -35,7 +35,7 @@ printf '%s\n' "$@" > "$folder/args"
 
 func setPaidKeys(t *testing.T) {
 	t.Helper()
-	for _, name := range []string{"ANTHROPIC_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "CLAUDE_CODE_USE_BEDROCK", "AWS_SECRET_ACCESS_KEY"} {
+	for _, name := range []string{"ANTHROPIC_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENAI_API_KEY", "CODEX_API_KEY", "CLAUDE_CODE_USE_BEDROCK", "AWS_SECRET_ACCESS_KEY"} {
 		t.Setenv(name, "paid-key")
 	}
 	t.Setenv("CLAUDE_CODE_OAUTH_TOKEN", "claude-login")
@@ -96,7 +96,7 @@ func TestClaudeUsesTheSubscriptionWithoutTools(t *testing.T) {
 }
 
 func TestProgramsReportLoginLimitsAndMissingInstall(t *testing.T) {
-	models := map[string]Model{"agy": Antigravity{Model: "neon"}, "claude": Claude{Model: "sonnet"}}
+	models := map[string]Model{"agy": Antigravity{Model: "neon"}, "claude": Claude{Model: "sonnet"}, "codex": Codex{Model: "sol"}}
 	for name, model := range models {
 		installFake(t, name, `echo "Not logged in" >&2; exit 1`)
 		if _, err := model.Ask(t.Context(), Request{}); !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), "Not logged in") {

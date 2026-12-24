@@ -5,5 +5,6 @@
     "deck": {"type": "string"},
     "paragraphs": {"type": "array", "items": {"type": "string"}}
   },
-  "required": ["headline", "deck", "paragraphs"]
+  "required": ["headline", "deck", "paragraphs"],
+  "additionalProperties": false
 }

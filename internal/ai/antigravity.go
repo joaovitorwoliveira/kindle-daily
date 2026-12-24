@@ -42,11 +42,11 @@ func (a Antigravity) Ask(ctx context.Context, request Request) (Reply, error) {
 	if err != nil {
 		return Reply{}, err
 	}
-	output, err := runCommand(ctx, "agy", []string{
+	output, err := program{name: "agy", args: []string{
 		"-p=", "--input-format", "stream-json", "--output-format", "stream-json",
 		"--model", a.Model, "--json-schema", request.Schema, "--settings", antigravitySettings,
 		"--no-server", "--disable-slash-commands",
-	}, string(input)+"\n", "CLAUDE_CODE_OAUTH_TOKEN")
+	}, input: string(input) + "\n", privateVariable: claudeLogin}.run(ctx)
 	if err != nil {
 		return Reply{}, fmt.Errorf("%s: %w", a.Model, err)
 	}

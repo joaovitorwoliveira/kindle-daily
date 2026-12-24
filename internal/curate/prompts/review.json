@@ -12,9 +12,11 @@
           "section": {"type": "string"},
           "event": {"type": "string"}
         },
-        "required": ["id", "score", "reason", "section", "event"]
+        "required": ["id", "score", "reason", "section", "event"],
+        "additionalProperties": false
       }
     }
   },
-  "required": ["reviews"]
+  "required": ["reviews"],
+  "additionalProperties": false
 }
