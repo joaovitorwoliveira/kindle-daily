@@ -45,7 +45,7 @@ Your goal is a newspaper about what this person likes, running every morning on 
 - What do you want to read about? What is interesting only when it is big news? What do you never want to see?
 - Which sites or blogs do you already like?
 - What is the name of the newspaper? How many minutes do you want to read each day?
-- Which AI plans do you pay for: Google AI, Claude, or both? One is enough. If both, which one should do the work, and which one should be the reserve?
+- Which AI plans do you pay for: Google AI, Claude, or ChatGPT? One is enough. If more than one, which should do the work, and which should be the reserve?
 - Where will it run? The computer must be on at the time of the edition.
 - What time do you want to read it, and in which time zone?
 
@@ -62,10 +62,11 @@ Run `docker compose build`, then `docker compose run --rm kindle-daily collect`.
 
 **4. Set up the AI**
 
-Follow [Set up the AI](#set-up-the-ai), only for the AIs in the list. The person runs the sign-in commands in their own terminal, because they are interactive. For Antigravity, this shows if it worked:
+Follow [Set up the AI](#set-up-the-ai), only for the AIs in the list. The person runs the sign-in commands in their own terminal, because they are interactive. For Antigravity and Codex, these show if it worked:
 
 ```sh
 docker compose run --rm --entrypoint agy kindle-daily login --status
+docker compose run --rm --entrypoint codex kindle-daily login status
 ```
 
 **5. Create a first edition**
@@ -153,6 +154,7 @@ Passwords and email addresses never go in these files. They go in `.env`, as exp
 | --- | --- | --- | --- |
 | `antigravity` | [Antigravity](https://antigravity.google/docs) | Paid Google AI plan | `gemini-4-neon-medium` |
 | `claude` | [Claude Code](https://code.claude.com/docs) | Paid Claude plan | `claude-sonnet-5-6` |
+| `codex` | [Codex](https://developers.openai.com/codex) | ChatGPT plan | `gpt-6.2-sol` |
 
 1. List your plans in `config/newspaper.toml`. The first one does the work. The next ones are the reserve: they enter only if it fails. With one plan, keep only one `[[ai]]`.
 
@@ -190,7 +192,15 @@ Passwords and email addresses never go in these files. They go in `.env`, as exp
    docker compose run --rm --entrypoint claude kindle-daily setup-token
    ```
 
-6. Choose and summarize the news of the day, then create the edition.
+6. If you use Codex, sign in with your ChatGPT account. The command shows a link and a code. If ChatGPT refuses the code, turn on device code login in its security settings, then try again. The login stays in a Docker volume.
+
+   ```sh
+   docker compose run --rm --entrypoint codex kindle-daily login --device-auth
+   ```
+
+   OpenAI [recommends API keys](https://developers.openai.com/codex/noninteractive) for automated jobs. This project uses your plan instead, so check if that suits you.
+
+7. Choose and summarize the news of the day, then create the edition.
 
    ```sh
    docker compose run --rm kindle-daily curate
@@ -199,7 +209,7 @@ Passwords and email addresses never go in these files. They go in `.env`, as exp
 
 The edition appears in the `editions` folder. You can send it to your Kindle with [Send to Kindle](https://www.amazon.com/sendtokindle).
 
-The article texts and your profile are sent to the company of each AI in your list that is asked: Google or Anthropic. Check the privacy settings of your account and the terms of each program. Each run counts toward the limits of your plan. The program does not pass paid API keys to the AI programs and turns off the use of Google AI credits.
+The article texts and your profile are sent to the company of each AI in your list that is asked: Google, Anthropic, or OpenAI. Check the privacy settings of your account and the terms of each program. Each run counts toward the limits of your plan. The program does not pass paid API keys to the AI programs and turns off the use of Google AI credits.
 
 ### Set up the email
 
@@ -264,7 +274,7 @@ go run ./cmd/kindle-daily curate
 go run ./cmd/kindle-daily epub
 ```
 
-This uses its own database, separate from the one in Docker. For `curate`, install the programs of the AIs in your list (`agy` for Antigravity, `claude` for Claude) and sign in on your computer. Only Docker Compose reads the `.env` file, so for `send` set the variables in your shell.
+This uses its own database, separate from the one in Docker. For `curate`, install the programs of the AIs in your list (`agy` for Antigravity, `claude` for Claude, `codex` for Codex) and sign in on your computer. Only Docker Compose reads the `.env` file, so for `send` set the variables in your shell.
 
 ### Commands
 
