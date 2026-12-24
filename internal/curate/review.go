@@ -37,6 +37,7 @@ type storyPreview struct {
 	ID     int64  `json:"id"`
 	Source string `json:"source"`
 	Title  string `json:"title"`
+	Words  int    `json:"words"`
 	Start  string `json:"start"`
 }
 
@@ -58,6 +59,7 @@ func reviewStories(ctx context.Context, model ai.Model, brief Brief, events []st
 			ID:     story.ItemID,
 			Source: story.Source,
 			Title:  story.Title,
+			Words:  len(words),
 			Start:  strings.Join(words[:min(len(words), previewWords)], " "),
 		})
 	}

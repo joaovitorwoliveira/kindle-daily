@@ -83,7 +83,7 @@ Follow [Set up the email](#set-up-the-email). The person creates the app passwor
 
 Set `TZ` and `KINDLE_DAILY_TIME` in `.env`, about 15 minutes before the reading time. Run `docker compose up -d`, then `docker compose logs`. Check that "Next edition" shows the right day, time, and time zone.
 
-On a server, do every step there. Copying only the code leaves behind the login, `.env`, and `config/profile.md`. The program opens no ports, so it needs no domain or firewall rule. Check that Docker starts with the server.
+On a server, do every step there. Copying only the code leaves behind the login, `.env`, and the two files in `config`. The program opens no ports, so it needs no domain or firewall rule. Check that Docker starts with the server.
 
 **8. Report**
 

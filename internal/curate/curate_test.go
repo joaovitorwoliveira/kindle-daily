@@ -28,6 +28,7 @@ type fakeEditor struct {
 	published    []string
 	targets      map[string]int
 	languages    []string
+	lengths      map[string]int
 }
 
 func (f *fakeEditor) Ask(_ context.Context, request ai.Request) (ai.Reply, error) {
@@ -44,6 +45,7 @@ func (f *fakeEditor) Ask(_ context.Context, request ai.Request) (ai.Reply, error
 		var reviews []map[string]any
 		for _, story := range input.Stories {
 			f.reviewed = append(f.reviewed, story.Title)
+			f.lengths[story.Title] = story.Words
 			event := f.events[story.Title]
 			if event == "" {
 				event = "event " + story.Title
@@ -75,7 +77,7 @@ func (f *fakeEditor) Ask(_ context.Context, request ai.Request) (ai.Reply, error
 }
 
 func newEditor(scores map[string]int) *fakeEditor {
-	return &fakeEditor{scores: scores, events: map[string]string{}, failing: map[string]bool{}, targets: map[string]int{}, summaryWords: 400}
+	return &fakeEditor{scores: scores, events: map[string]string{}, failing: map[string]bool{}, targets: map[string]int{}, lengths: map[string]int{}, summaryWords: 400}
 }
 
 func openStore(t *testing.T) *store.Store {
@@ -185,6 +187,18 @@ func TestTheModelKnowsTheLanguage(t *testing.T) {
 	}
 	if want := []string{"Spanish", "Spanish"}; !slices.Equal(editor.languages, want) {
 		t.Errorf("got languages %q, want %q", editor.languages, want)
+	}
+}
+
+func TestTheModelKnowsTheLengthOfTheWholeArticle(t *testing.T) {
+	db := openStore(t)
+	addStories(t, db, today, "Best")
+	editor := newEditor(map[string]int{"Best": 9})
+	if _, err := runEdition(t, db, editor, today); err != nil {
+		t.Fatal(err)
+	}
+	if got := editor.lengths["Best"]; got != 1000 {
+		t.Errorf("got %d words, want 1000", got)
 	}
 }
 
