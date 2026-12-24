@@ -26,6 +26,7 @@ type summaryInput struct {
 	Title       string `json:"title"`
 	Article     string `json:"article"`
 	TargetWords int    `json:"target_words"`
+	Language    string `json:"language"`
 }
 
 type summaryAnswer struct {
@@ -41,6 +42,7 @@ func summarize(ctx context.Context, model ai.Model, brief Brief, story store.Can
 		Title:       story.Title,
 		Article:     article,
 		TargetWords: brief.targetWords(len(strings.Fields(article)), lead),
+		Language:    brief.Language,
 	})
 	if err != nil {
 		return store.Summary{}, ai.Reply{}, err

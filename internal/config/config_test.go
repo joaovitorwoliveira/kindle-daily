@@ -45,6 +45,18 @@ func TestLimitsAreOptional(t *testing.T) {
 	}
 }
 
+func TestLanguageIsEnglishUnlessChosen(t *testing.T) {
+	for setting, want := range map[string]string{"": "English", "language = \"pt-BR\"\n": "Brazilian Portuguese"} {
+		newspaper, err := readText(t, "name = \"News\"\n"+setting+source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if newspaper.Language.Name != want {
+			t.Errorf("%q: got %q, want %q", setting, newspaper.Language.Name, want)
+		}
+	}
+}
+
 func TestTheAIOrderIsKept(t *testing.T) {
 	newspaper, err := readText(t, "name = \"News\"\n"+claude+"model = \"claude-custom\"\n[[ai]]\nuse = \"antigravity\"\n"+source)
 	if err != nil {
@@ -63,6 +75,7 @@ func TestInvalidSettingsAreExplained(t *testing.T) {
 		"long name":          {"name = \"" + strings.Repeat("a", 41) + "\"\n" + source, "name must have"},
 		"name in two lines":  {"name = \"News\\nToday\"\n" + source, "name must have"},
 		"unknown letters":    {"name = \"朝刊\"\n" + source, "cover font"},
+		"unknown language":   {name + "language = \"Klingon\"\n" + source, "language must be one of: en"},
 		"no stories":         {name + "max_stories = 0\n" + source, "max_stories must be"},
 		"short summaries":    {name + "story_words = 10\n" + source, "story_words must be"},
 		"lead is shorter":    {name + "lead_words = 300\n" + source, "lead_words must be"},

@@ -1,19 +1,19 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{.Language.Code}}">
 <body style="margin:0 auto;max-width:560px;padding:24px;font-family:Georgia,serif;font-size:16px;line-height:1.5;color:#111">
   <h1 style="font-size:28px;line-height:1.2;text-align:center;border-top:1px solid #111;border-bottom:3px double #111;padding:12px 0;margin:0 0 8px">{{.Name}}</h1>
-  <p style="text-align:center;font-size:13px;margin:0 0 24px">{{.Date.Format "Monday, January 2, 2006"}}</p>
+  <p style="text-align:center;font-size:13px;margin:0 0 24px">{{.Language.FormatLongDate .Date}}</p>
   {{- if .OnKindle}}
-  <p>Today's edition was sent to your Kindle, but something went wrong. A story or the email with the links may be missing.</p>
+  <p>{{.Language.Notice.Incomplete}}</p>
   {{- else}}
-  <p>Today's edition was not sent to your Kindle.</p>
+  <p>{{.Language.Notice.Missing}}</p>
   {{- end}}
-  <p style="margin-bottom:4px"><strong>What went wrong</strong></p>
+  <p style="margin-bottom:4px"><strong>{{.Language.Notice.Problem}}</strong></p>
   <p style="white-space:pre-wrap;overflow-wrap:anywhere;font-family:monospace;font-size:13px;background:#f3f1ea;padding:12px;margin:0 0 16px">{{.Problem}}</p>
-  <p>For the details, run this in the folder of the project: <code>docker compose logs</code></p>
+  <p>{{.Language.Notice.Details}} <code>docker compose logs</code></p>
   {{- if not .OnKindle}}
-  <p>After you fix it, this makes today's edition: <code>docker compose run --rm kindle-daily daily</code></p>
+  <p>{{.Language.Notice.Retry}} <code>docker compose run --rm kindle-daily daily</code></p>
   {{- end}}
-  <p>The next edition will be tried at the usual time.</p>
+  <p>{{.Language.Notice.Next}}</p>
 </body>
 </html>

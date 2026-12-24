@@ -80,11 +80,11 @@ func deliver(ctx context.Context, db *store.Store, account mail.Account, edition
 
 func newDeliveries(settings settings, runAt time.Time, stories []store.EditionStory) ([]delivery, error) {
 	var file bytes.Buffer
-	book := newBook(settings.newspaper.Name, runAt, stories)
+	book := newBook(settings.newspaper, runAt, stories)
 	if err := epub.Write(&file, book); err != nil {
 		return nil, err
 	}
-	digest := mail.Digest{Name: book.Name, Date: runAt}
+	digest := mail.Digest{Name: book.Name, Language: book.Language, Date: runAt}
 	for _, story := range stories {
 		digest.Links = append(digest.Links, mail.Link{Headline: story.Headline, Source: story.Source, URL: story.URL})
 	}

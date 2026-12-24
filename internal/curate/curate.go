@@ -17,6 +17,7 @@ const (
 
 type Brief struct {
 	Profile    string
+	Language   string
 	MaxStories int
 	LeadWords  int
 	StoryWords int
@@ -71,7 +72,7 @@ func Run(ctx context.Context, db *store.Store, model ai.Model, brief Brief, runA
 		}
 	}
 	if len(pending) > 0 {
-		added, reply, err := reviewStories(ctx, model, brief.Profile, events, pending)
+		added, reply, err := reviewStories(ctx, model, brief, events, pending)
 		if err != nil {
 			return edition, fmt.Errorf("review stories: %w", err)
 		}

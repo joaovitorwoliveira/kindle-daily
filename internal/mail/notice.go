@@ -5,6 +5,8 @@ import (
 	"html/template"
 	"strings"
 	"time"
+
+	"github.com/joaovitorwoliveira/kindle-daily/internal/language"
 )
 
 //go:embed notice.html
@@ -14,6 +16,7 @@ var noticeTemplate = template.Must(template.New("notice").Parse(noticeSource))
 
 type Notice struct {
 	Name     string
+	Language language.Language
 	Date     time.Time
 	OnKindle bool
 	Problem  string
@@ -21,9 +24,9 @@ type Notice struct {
 
 func (n Notice) Subject() string {
 	if n.OnKindle {
-		return n.Name + ": a problem with today's edition"
+		return n.Name + ": " + n.Language.Notice.SubjectIncomplete
 	}
-	return n.Name + ": no edition today"
+	return n.Name + ": " + n.Language.Notice.SubjectMissing
 }
 
 func (n Notice) HTML() (string, error) {

@@ -3,6 +3,10 @@
 # The name on the cover, the front page, and the emails.
 name = "The Morning News"
 
+# The language of the newspaper and the emails: "en", "es", or "pt-BR".
+# The sources can be in any language.
+language = "en"
+
 # The most stories in one edition. Some days have fewer.
 max_stories = 4
 

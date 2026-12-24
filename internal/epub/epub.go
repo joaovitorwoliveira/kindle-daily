@@ -13,6 +13,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/joaovitorwoliveira/kindle-daily/internal/language"
 	"golang.org/x/text/unicode/norm"
 )
 
@@ -28,6 +29,7 @@ const wordsPerMinute = 230
 
 type Book struct {
 	Name        string
+	Language    language.Language
 	CollectedAt time.Time
 	Stories     []Story
 }
@@ -40,8 +42,13 @@ type Story struct {
 	Paragraphs []string
 }
 
+type storyPage struct {
+	Story
+	Language language.Language
+}
+
 func (b Book) Title() string {
-	return b.Name + ", " + b.CollectedAt.Format("January 2")
+	return b.Name + ", " + b.Language.FormatShortDate(b.CollectedAt)
 }
 
 func (b Book) FileName() string {
@@ -99,7 +106,7 @@ func Write(w io.Writer, book Book) error {
 	}
 	for i, story := range book.Stories {
 		name := "EPUB/story-" + strconv.Itoa(i) + ".xhtml"
-		if err := addPage(archive, name, "story.xhtml", story); err != nil {
+		if err := addPage(archive, name, "story.xhtml", storyPage{story, book.Language}); err != nil {
 			return err
 		}
 	}

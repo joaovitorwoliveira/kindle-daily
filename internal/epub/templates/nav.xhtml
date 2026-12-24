@@ -1,13 +1,13 @@
 <!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="en" lang="en">
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="{{.Language.Code}}" lang="{{.Language.Code}}">
 <head>
-  <title>Contents</title>
+  <title>{{.Language.Edition.Contents}}</title>
 </head>
 <body>
   <nav epub:type="toc">
-    <h1>Contents</h1>
+    <h1>{{.Language.Edition.Contents}}</h1>
     <ol>
-      <li><a href="front.xhtml">Front Page</a></li>
+      <li><a href="front.xhtml">{{.Language.Edition.FrontPage}}</a></li>
       {{- range $i, $story := .Stories}}
       <li><a href="story-{{$i}}.xhtml">{{$story.Headline}}</a></li>
       {{- end}}

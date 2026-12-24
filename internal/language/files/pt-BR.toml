@@ -1,0 +1,24 @@
+name = "Brazilian Portuguese"
+long_date = "{weekday}, {day} de {month} de {year}"
+short_date = "{day} de {month}"
+weekdays = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"]
+months = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"]
+
+[edition]
+front_page = "Primeira página"
+contents = "Sumário"
+one_story = "1 notícia"
+many_stories = "{number} notícias"
+one_minute = "1 minuto de leitura"
+many_minutes = "{number} minutos de leitura"
+story_minutes = "{number} min de leitura"
+
+[notice]
+subject_missing = "sem edição hoje"
+subject_incomplete = "um problema na edição de hoje"
+missing = "A edição de hoje não foi enviada para o seu Kindle."
+incomplete = "A edição de hoje foi enviada para o seu Kindle, mas algo deu errado. Pode faltar uma notícia ou o e-mail com os links."
+problem = "O que deu errado"
+details = "Para ver os detalhes, rode isto na pasta do projeto:"
+retry = "Depois de corrigir, este comando cria a edição de hoje:"
+next = "O programa tentará a próxima edição no horário de sempre."
