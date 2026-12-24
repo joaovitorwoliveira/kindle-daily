@@ -16,7 +16,7 @@
 ![The daily job collects news from sites and blogs, chooses the best stories, summarizes them, and sends the newspaper to the Kindle and the links by email](docs/how-it-works.png)
 
 1. **Collect:** it reads the feeds of the sites and blogs you list, and fetches the full article when a feed has only a summary.
-2. **Choose:** the AI scores each new story against your profile. Only the best ones enter the newspaper.
+2. **Choose:** the AI scores each new story against your profile. Only the best ones enter the newspaper, and it avoids filling the day with a single subject.
 3. **Summarize:** the AI writes a short text from each full article, so you can follow the story without opening it.
 4. **Send:** the program builds the EPUB and emails it to your Kindle. You get a second email with the links to the original articles.
 
@@ -299,7 +299,7 @@ The usual order is `collect`, `curate`, `epub`, and `send`. `daily` does all of 
 <summary><strong>All commands and settings</strong></summary>
 
 - `collect` downloads the feeds and saves stories from the last 7 days. When a feed has only a summary, it also fetches the original page and saves the article. If you run it again, it adds only what is new.
-- `curate` scores the stories from the day before the last collection, keeps up to `max_stories` with a score of 7 or more, and summarizes them. It shows the reason for every choice. If you run it again, it reuses what is ready and retries only what failed. A change in your profile applies only to stories without a score.
+- `curate` scores the stories from the day before the last collection, keeps up to `max_stories` with a score of 7 or more, and summarizes them. Each story already chosen from a section takes one point from the next ones in that section, so one subject does not fill the newspaper. It shows the reason for every choice. If you run it again, it reuses what is ready and retries only what failed. A change in your profile applies only to stories without a score.
 - `ai` lists the AIs in your settings. The Docker build uses it to know what to download.
 - `preview` reads the database and never uses the network.
 - `epub` creates a file such as `the-morning-news-2026-12-23.epub`, named after your newspaper, with the stories that `curate` chose for the last collection, best first. It never uses the network or the AI. If no story was chosen, it creates no file. If you run it again, it replaces the file with the same date.
