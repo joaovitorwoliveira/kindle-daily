@@ -13,6 +13,7 @@ import (
 	"github.com/joaovitorwoliveira/kindle-daily/internal/ai"
 	"github.com/joaovitorwoliveira/kindle-daily/internal/epub"
 	"github.com/joaovitorwoliveira/kindle-daily/internal/feed"
+	"github.com/joaovitorwoliveira/kindle-daily/internal/language"
 )
 
 const (
@@ -23,16 +24,18 @@ const (
 )
 
 type Newspaper struct {
-	Name       string        `toml:"name"`
-	MaxStories int           `toml:"max_stories"`
-	LeadWords  int           `toml:"lead_words"`
-	StoryWords int           `toml:"story_words"`
-	AI         []ai.Choice   `toml:"ai"`
-	Sources    []feed.Source `toml:"sources"`
+	Name         string            `toml:"name"`
+	LanguageCode string            `toml:"language"`
+	Language     language.Language `toml:"-"`
+	MaxStories   int               `toml:"max_stories"`
+	LeadWords    int               `toml:"lead_words"`
+	StoryWords   int               `toml:"story_words"`
+	AI           []ai.Choice       `toml:"ai"`
+	Sources      []feed.Source     `toml:"sources"`
 }
 
 func Read(path string) (Newspaper, error) {
-	newspaper := Newspaper{MaxStories: 4, LeadWords: 650, StoryWords: 450}
+	newspaper := Newspaper{LanguageCode: language.Default, MaxStories: 4, LeadWords: 650, StoryWords: 450}
 	details, err := toml.DecodeFile(path, &newspaper)
 	if errors.Is(err, os.ErrNotExist) {
 		return Newspaper{}, fmt.Errorf("no newspaper settings at %s: see \"Make it yours\" in the README", path)
@@ -41,6 +44,10 @@ func Read(path string) (Newspaper, error) {
 		return Newspaper{}, fmt.Errorf("%s: %w", path, err)
 	}
 	problems := newspaper.problems()
+	newspaper.Language, err = language.Find(newspaper.LanguageCode)
+	if err != nil {
+		problems = append(problems, err)
+	}
 	for _, key := range details.Undecoded() {
 		problems = append(problems, fmt.Errorf("unknown setting %s", key))
 	}
