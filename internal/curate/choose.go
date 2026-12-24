@@ -17,27 +17,29 @@ type pool struct {
 }
 
 type selection struct {
-	places     int
 	chosen     []store.Review
 	usedEvents map[string]bool
 	inSection  map[string]int
 }
 
-func choose(stories pool, publishedEvents []string, places int) []store.Review {
-	selected := selection{places: places, usedEvents: map[string]bool{}, inSection: map[string]int{}}
+func choose(stories pool, publishedEvents []string, everyDay string, places int) []store.Review {
+	selected := selection{usedEvents: map[string]bool{}, inSection: map[string]int{}}
 	for _, event := range publishedEvents {
 		selected.usedEvents[event] = true
 	}
 	for _, review := range stories.done {
 		selected.count(review)
 	}
-	selected.fill(stories.fresh)
-	selected.fill(stories.earlier)
+	if everyDay != "" && selected.inSection[strings.ToLower(everyDay)] == 0 {
+		selected.fill(inSection(everyDay, stories.fresh, stories.earlier), min(1, places))
+	}
+	selected.fill(stories.fresh, places)
+	selected.fill(stories.earlier, places)
 	return selected.chosen
 }
 
-func (s *selection) fill(reviews []store.Review) {
-	for len(s.chosen) < s.places {
+func (s *selection) fill(reviews []store.Review, places int) {
+	for len(s.chosen) < places {
 		best, found := s.best(reviews)
 		if !found {
 			return
@@ -64,6 +66,12 @@ func (s *selection) best(reviews []store.Review) (best store.Review, found bool)
 func (s *selection) count(review store.Review) {
 	s.usedEvents[review.Event] = true
 	s.inSection[sectionKey(review)]++
+}
+
+func inSection(section string, groups ...[]store.Review) []store.Review {
+	return slices.DeleteFunc(slices.Concat(groups...), func(review store.Review) bool {
+		return sectionKey(review) != strings.ToLower(section)
+	})
 }
 
 func sectionKey(review store.Review) string { return strings.ToLower(review.Section) }

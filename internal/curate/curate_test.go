@@ -28,6 +28,7 @@ type fakeEditor struct {
 	reviewed     []string
 	known        []string
 	batches      []int
+	everyDay     []string
 	targets      map[string]int
 	languages    []string
 	lengths      map[string]int
@@ -44,6 +45,7 @@ func (f *fakeEditor) Ask(_ context.Context, request ai.Request) (ai.Reply, error
 			return ai.Reply{}, err
 		}
 		f.known = input.KnownEvents
+		f.everyDay = append(f.everyDay, input.EveryDaySection)
 		f.batches = append(f.batches, len(input.Stories))
 		f.languages = append(f.languages, input.Language)
 		var reviews []map[string]any
@@ -342,6 +344,60 @@ func TestWeakDaysUseGoodStoriesFromTheLastDays(t *testing.T) {
 	stories, err := db.EditionStories(t.Context(), edition.Date)
 	if err != nil || len(stories) != 3 {
 		t.Errorf("the newspaper has %d stories, %v", len(stories), err)
+	}
+}
+
+func TestTheDailySubjectKeepsOnePlace(t *testing.T) {
+	news := map[string]int{"a": 10, "b": 10, "c": 9, "d": 9}
+	tests := map[string]struct {
+		earlier, fresh map[string]int
+		want           []string
+	}{
+		"a new story": {
+			fresh: map[string]int{"design": 7},
+			want:  []string{"a", "b", "c", "design"},
+		},
+		"an earlier story when today has none": {
+			earlier: map[string]int{"design": 8},
+			want:    []string{"a", "b", "c", "design"},
+		},
+		"the best of the week, only one": {
+			earlier: map[string]int{"design 1": 9, "design 2": 8},
+			fresh:   map[string]int{"design 3": 7},
+			want:    []string{"a", "b", "c", "design 1"},
+		},
+		"never a weak story": {
+			fresh: map[string]int{"design": 6},
+			want:  []string{"a", "b", "c", "d"},
+		},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			db := openStore(t)
+			editor := newEditor(maps.Clone(news))
+			for _, stories := range []map[string]int{test.earlier, test.fresh} {
+				for title, score := range stories {
+					editor.scores[title] = score
+					editor.sections[title] = "system design"
+				}
+			}
+			addStories(t, db, today.AddDate(0, 0, -3), slices.Sorted(maps.Keys(test.earlier))...)
+			addStories(t, db, today, slices.Concat(slices.Sorted(maps.Keys(news)), slices.Sorted(maps.Keys(test.fresh)))...)
+			withDesign := brief
+			withDesign.EveryDay = "System Design"
+			for range 2 {
+				edition, err := Run(t.Context(), db, editor, withDesign, today, 24*time.Hour)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := slices.Sorted(slices.Values(chosenTitles(edition))); !slices.Equal(got, test.want) {
+					t.Errorf("chosen %v, want %v", got, test.want)
+				}
+			}
+			if want := []string{"System Design"}; !slices.Equal(editor.everyDay, want) {
+				t.Errorf("the model was told %q, want %q", editor.everyDay, want)
+			}
+		})
 	}
 }
 
