@@ -15,6 +15,9 @@
     <item id="front" href="front.xhtml" media-type="application/xhtml+xml"/>
     {{- range $i, $story := .Stories}}
     <item id="story-{{$i}}" href="story-{{$i}}.xhtml" media-type="application/xhtml+xml"/>
+    {{- range $n, $diagram := $story.Diagrams}}
+    <item id="diagram-{{$i}}-{{$n}}" href="diagram-{{$i}}-{{$n}}.png" media-type="image/png"/>
+    {{- end}}
     {{- end}}
   </manifest>
   <spine>

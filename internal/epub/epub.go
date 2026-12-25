@@ -6,6 +6,7 @@ import (
 	"embed"
 	"encoding/xml"
 	"errors"
+	"fmt"
 	"html/template"
 	"io"
 	"strconv"
@@ -40,10 +41,18 @@ type Story struct {
 	Deck       string
 	Source     string
 	Paragraphs []string
+	Diagrams   []Diagram
+}
+
+type Diagram struct {
+	AfterParagraph int
+	Description    string
+	PNG            []byte
 }
 
 type storyPage struct {
 	Story
+	Number   int
 	Language language.Language
 }
 
@@ -81,6 +90,8 @@ func (s Story) words() int {
 	return len(strings.Fields(s.Headline + " " + s.Deck + " " + strings.Join(s.Paragraphs, " ")))
 }
 
+func (d Diagram) Follows(paragraphIndex int) bool { return d.AfterParagraph == paragraphIndex+1 }
+
 func MinutesToRead(words int) int {
 	return (words + wordsPerMinute - 1) / wordsPerMinute
 }
@@ -106,8 +117,13 @@ func Write(w io.Writer, book Book) error {
 	}
 	for i, story := range book.Stories {
 		name := "EPUB/story-" + strconv.Itoa(i) + ".xhtml"
-		if err := addPage(archive, name, "story.xhtml", storyPage{story, book.Language}); err != nil {
+		if err := addPage(archive, name, "story.xhtml", storyPage{story, i, book.Language}); err != nil {
 			return err
+		}
+		for n, diagram := range story.Diagrams {
+			if err := addFile(archive, fmt.Sprintf("EPUB/diagram-%d-%d.png", i, n), diagram.PNG); err != nil {
+				return err
+			}
 		}
 	}
 	return archive.Close()
@@ -126,6 +142,10 @@ func addAsset(archive *zip.Writer, name, asset string) error {
 	if err != nil {
 		return err
 	}
+	return addFile(archive, name, content)
+}
+
+func addFile(archive *zip.Writer, name string, content []byte) error {
 	file, err := archive.Create(name)
 	if err != nil {
 		return err
