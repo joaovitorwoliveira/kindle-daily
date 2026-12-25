@@ -33,6 +33,9 @@ type fakeEditor struct {
 	languages    []string
 	lengths      map[string]int
 	sections     map[string]string
+	articles     map[string]string
+	maxDiagrams  []int
+	diagrams     []diagramChoice
 }
 
 func (f *fakeEditor) Ask(_ context.Context, request ai.Request) (ai.Reply, error) {
@@ -71,12 +74,15 @@ func (f *fakeEditor) Ask(_ context.Context, request ai.Request) (ai.Reply, error
 			return ai.Reply{}, err
 		}
 		f.targets[input.Title] = input.TargetWords
+		f.articles[input.Title] = input.Article
+		f.maxDiagrams = append(f.maxDiagrams, input.MaxDiagrams)
 		f.languages = append(f.languages, input.Language)
 		if f.failing[input.Title] {
 			return ai.Reply{}, errors.New("no summary")
 		}
 		answer = map[string]any{
 			"headline": input.Title, "deck": "Deck.", "paragraphs": []string{strings.Repeat("word ", f.summaryWords)},
+			"diagrams": f.diagrams,
 		}
 	}
 	encoded, err := json.Marshal(answer)
@@ -87,7 +93,7 @@ func (f *fakeEditor) Ask(_ context.Context, request ai.Request) (ai.Reply, error
 }
 
 func newEditor(scores map[string]int) *fakeEditor {
-	return &fakeEditor{scores: scores, events: map[string]string{}, failing: map[string]bool{}, targets: map[string]int{}, lengths: map[string]int{}, sections: map[string]string{}, summaryWords: 400}
+	return &fakeEditor{scores: scores, events: map[string]string{}, failing: map[string]bool{}, targets: map[string]int{}, lengths: map[string]int{}, sections: map[string]string{}, articles: map[string]string{}, summaryWords: 400}
 }
 
 func openStore(t *testing.T) *store.Store {
@@ -539,7 +545,7 @@ func TestLongOrEmptySummariesAreRefused(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := readSummary(answer, 800); err == nil {
+		if _, err := readSummary(answer, 800, nil, 0); err == nil {
 			t.Errorf("%s summary was accepted", name)
 		}
 	}

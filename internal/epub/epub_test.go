@@ -5,7 +5,9 @@ import (
 	"bytes"
 	"encoding/xml"
 	"errors"
+	"image"
 	"image/jpeg"
+	"image/png"
 	"io"
 	"os"
 	"os/exec"
@@ -27,13 +29,23 @@ func inLanguage(code string) language.Language {
 	return found
 }
 
+func samplePNG() []byte {
+	var file bytes.Buffer
+	if err := png.Encode(&file, image.NewGray(image.Rect(0, 0, 60, 30))); err != nil {
+		panic(err)
+	}
+	return file.Bytes()
+}
+
 func sampleBook() Book {
 	return Book{
 		Name:        "Fast & Curious",
 		Language:    inLanguage("en"),
 		CollectedAt: time.Date(2026, 12, 22, 9, 30, 0, 0, time.UTC),
 		Stories: []Story{
-			{Section: "R&D <Lab>", Headline: `Fast & "safe" <script> 🚀`, Deck: "Less <b>noise</b>.", Source: "Q&A Blog", Paragraphs: []string{"One < two.", "It's \x00\x0bdone. See https://news.example/a."}},
+			{Section: "R&D <Lab>", Headline: `Fast & "safe" <script> 🚀`, Deck: "Less <b>noise</b>.", Source: "Q&A Blog", Paragraphs: []string{"One < two.", "It's \x00\x0bdone. See https://news.example/a."}, Diagrams: []Diagram{
+				{AfterParagraph: 2, Description: `Boxes & "arrows"`, PNG: samplePNG()}, {AfterParagraph: 1, PNG: samplePNG()},
+			}},
 			{Section: "Tools", Headline: "Second", Deck: "Deck.", Source: "Blog", Paragraphs: []string{"Short."}},
 		},
 	}
@@ -75,7 +87,7 @@ func unzip(t *testing.T, file []byte) map[string]string {
 func TestSpecialCharactersKeepPagesWellFormed(t *testing.T) {
 	pages := unzip(t, render(t, sampleBook()))
 	for name, content := range pages {
-		if name == "mimetype" || name == "EPUB/cover.jpg" || name == "EPUB/style.css" {
+		if name == "mimetype" || name == "EPUB/cover.jpg" || strings.HasSuffix(name, ".png") || name == "EPUB/style.css" {
 			continue
 		}
 		decoder := xml.NewDecoder(strings.NewReader(content))
@@ -141,6 +153,29 @@ func TestFileNameIsSafeOnEveryComputer(t *testing.T) {
 		if got := book.FileName(); got != want {
 			t.Errorf("got %q for %q, want %q", got, name, want)
 		}
+	}
+}
+
+func TestDiagramsComeAfterTheirParagraphs(t *testing.T) {
+	pages := unzip(t, render(t, sampleBook()))
+	story := pages["EPUB/story-0.xhtml"]
+	assertContains(t, story, `alt="Boxes &amp; &#34;arrows&#34;"`, `alt="Q&amp;A Blog"`, `<p class="credit">Q&amp;A Blog</p>`)
+	last := -1
+	for _, part := range []string{"One &lt; two.", "diagram-0-1.png", "done.", "diagram-0-0.png"} {
+		position := strings.Index(story, part)
+		if position <= last {
+			t.Errorf("%q is at %d, want it after %d", part, position, last)
+		}
+		last = position
+	}
+	for _, name := range []string{"diagram-0-0.png", "diagram-0-1.png"} {
+		assertContains(t, pages["EPUB/package.opf"], `href="`+name+`" media-type="image/png"`)
+		if pages["EPUB/"+name] != string(samplePNG()) {
+			t.Errorf("%s has other content", name)
+		}
+	}
+	if strings.Contains(pages["EPUB/story-1.xhtml"], "<img") {
+		t.Error("the story without diagrams has an image")
 	}
 }
 

@@ -22,6 +22,7 @@ const (
 	mostStories    = 20
 	fewestWords    = 100
 	mostWords      = 1500
+	mostDiagrams   = 4
 )
 
 type Newspaper struct {
@@ -32,6 +33,7 @@ type Newspaper struct {
 	EveryDay     string            `toml:"every_day"`
 	LeadWords    int               `toml:"lead_words"`
 	StoryWords   int               `toml:"story_words"`
+	MaxDiagrams  int               `toml:"max_diagrams"`
 	AI           []ai.Choice       `toml:"ai"`
 	Sources      []feed.Source     `toml:"sources"`
 }
@@ -74,6 +76,7 @@ func (n Newspaper) problems() []error {
 	report(n.EveryDay == "" || isLabel(n.EveryDay) && utf8.RuneCountInString(n.EveryDay) <= longestSection, "every_day must be one section name with up to %d characters", longestSection)
 	report(n.StoryWords >= fewestWords && n.StoryWords <= mostWords, "story_words must be from %d to %d", fewestWords, mostWords)
 	report(n.LeadWords >= n.StoryWords && n.LeadWords <= mostWords, "lead_words must be from story_words to %d", mostWords)
+	report(n.MaxDiagrams >= 0 && n.MaxDiagrams <= mostDiagrams, "max_diagrams must be from 0 to %d", mostDiagrams)
 	report(len(n.AI) > 0, "add at least one [[ai]]")
 	chosen := map[ai.Choice]bool{}
 	for i, choice := range n.AI {

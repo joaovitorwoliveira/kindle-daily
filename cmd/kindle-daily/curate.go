@@ -29,12 +29,13 @@ func curateNews(ctx context.Context, settings settings, model ai.Model, window t
 		return err
 	}
 	edition, err := curate.Run(ctx, db, model, curate.Brief{
-		Profile:    profile,
-		Language:   settings.newspaper.Language.Name,
-		MaxStories: settings.newspaper.MaxStories,
-		EveryDay:   settings.newspaper.EveryDay,
-		LeadWords:  settings.newspaper.LeadWords,
-		StoryWords: settings.newspaper.StoryWords,
+		Profile:     profile,
+		Language:    settings.newspaper.Language.Name,
+		MaxStories:  settings.newspaper.MaxStories,
+		EveryDay:    settings.newspaper.EveryDay,
+		LeadWords:   settings.newspaper.LeadWords,
+		StoryWords:  settings.newspaper.StoryWords,
+		MaxDiagrams: settings.newspaper.MaxDiagrams,
 	}, runAt, window)
 	printCuration(out, edition)
 	if errors.Is(err, ai.ErrUnavailable) {
@@ -79,7 +80,11 @@ func printCuration(out io.Writer, edition curate.Edition) {
 		case story.Summary != nil:
 			chosen++
 			words += story.Summary.Words
-			fmt.Fprintf(&selected, "\n%s    %s | %d words | %s\n", line, clean(story.Review.Section), story.Summary.Words, story.Summary.Model)
+			length := fmt.Sprintf("%d words", story.Summary.Words)
+			if diagrams := len(story.Summary.Diagrams); diagrams > 0 {
+				length += fmt.Sprintf(", diagrams: %d", diagrams)
+			}
+			fmt.Fprintf(&selected, "\n%s    %s | %s | %s\n", line, clean(story.Review.Section), length, story.Summary.Model)
 		case story.Err != nil:
 			fmt.Fprintf(&selected, "\n%s    FAILED: %s\n", line, clean(story.Err.Error()))
 		default:

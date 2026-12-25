@@ -57,6 +57,18 @@ func TestTheDailySubjectIsOptional(t *testing.T) {
 	}
 }
 
+func TestDiagramsAreOffUnlessChosen(t *testing.T) {
+	for setting, want := range map[string]int{"": 0, "max_diagrams = 2\n": 2} {
+		newspaper, err := readText(t, "name = \"News\"\n"+setting+source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if newspaper.MaxDiagrams != want {
+			t.Errorf("%q: got %d, want %d", setting, newspaper.MaxDiagrams, want)
+		}
+	}
+}
+
 func TestLanguageIsEnglishUnlessChosen(t *testing.T) {
 	for setting, want := range map[string]string{"": "English", "language = \"pt-BR\"\n": "Brazilian Portuguese"} {
 		newspaper, err := readText(t, "name = \"News\"\n"+setting+source)
@@ -93,6 +105,7 @@ func TestInvalidSettingsAreExplained(t *testing.T) {
 		"long daily subject": {name + "every_day = \"" + strings.Repeat("a", 31) + "\"\n" + source, "every_day must be"},
 		"short summaries":    {name + "story_words = 10\n" + source, "story_words must be"},
 		"lead is shorter":    {name + "lead_words = 300\n" + source, "lead_words must be"},
+		"many diagrams":      {name + "max_diagrams = 5\n" + source, "max_diagrams must be from 0 to 4"},
 		"no sources":         {name + claude, "at least one [[sources]]"},
 		"repeated source":    {name + source + runway, `two sources have the name "Runway"`},
 		"feed is not a link": {name + "[[sources]]\nname = \"A\"\nfeed = \"runway.example\"\n", "source 1 needs a feed"},

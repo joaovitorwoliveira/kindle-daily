@@ -2,6 +2,7 @@ package store
 
 import (
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -60,5 +61,49 @@ func TestCandidatesLeaveOutPublishedAndWeakStories(t *testing.T) {
 	}
 	if want := []string{"new", "good", "weak today"}; !slices.Equal(titles, want) {
 		t.Errorf("got %v, want %v", titles, want)
+	}
+}
+
+func TestDiagramsFollowTheirStoryIntoTheEdition(t *testing.T) {
+	db, err := Open(t.Context(), filepath.Join(t.TempDir(), "news.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	runAt := time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC)
+	batch := Batch{RunAt: runAt, Source: "Blog"}
+	for _, title := range []string{"with", "without"} {
+		url := "https://blog/" + title
+		batch.Entries = append(batch.Entries, Entry{Key: url, Item: feed.Item{Title: title, URL: url, PublishedAt: runAt}})
+	}
+	if err := db.Save(t.Context(), batch); err != nil {
+		t.Fatal(err)
+	}
+	const edition = "2026-12-24"
+	want := []Diagram{{AfterParagraph: 3, Description: "Last", PNG: []byte("c")}, {AfterParagraph: 1, PNG: []byte("a")}}
+	candidates, err := db.Candidates(t.Context(), runAt, edition, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, candidate := range candidates {
+		summary := Summary{ItemID: candidate.ItemID, Headline: candidate.Title}
+		if candidate.Title == "with" {
+			summary.Diagrams = want
+		}
+		if err := db.SaveReviews(t.Context(), edition, []Review{{ItemID: candidate.ItemID, Score: 8}}); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.SaveSummary(t.Context(), edition, summary); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stories, err := db.EditionStories(t.Context(), edition)
+	if err != nil || len(stories) != 2 {
+		t.Fatalf("got %d stories, %v", len(stories), err)
+	}
+	for _, story := range stories {
+		if story.Headline == "with" && !reflect.DeepEqual(story.Diagrams, want) || story.Headline == "without" && story.Diagrams != nil {
+			t.Errorf("%s: got diagrams %+v", story.Headline, story.Diagrams)
+		}
 	}
 }

@@ -145,6 +145,7 @@ feed = "https://wwd.com/feed/"
 - `[[ai]]` says which AI plan to use. See [Set up the AI](#set-up-the-ai).
 - Each source needs an RSS or Atom feed. To find one, search the web for the name of the site and "RSS".
 - `every_day = "System Design"` keeps one place in every edition for the best story about that subject. It can be new or from the last 7 days. If no story about it has a score of 7 or more, the place goes to another subject. Write the name in the language of the newspaper, and choose sources that publish about it. It is optional.
+- `max_diagrams = 2` puts up to 2 diagrams of the original article in each summary, when they help to explain it. It is optional, goes from 0 to 4, and is off by default. The AI chooses them from the text around each image, and does not see the image. Photos, square ads, tall images, and images less than 600 pixels wide are left out, but the filter is not perfect. The images belong to their authors, so use this only in a newspaper for yourself.
 - `lead_words` is for the first story and `story_words` is for the others. Short articles get shorter summaries.
 - `max_stories`, `lead_words`, and `story_words` are optional. The defaults are 4, 650, and 450.
 - The name can have up to 40 characters, in the Latin or Cyrillic alphabet. The program draws it on the cover.
@@ -334,6 +335,7 @@ The newspaper is made for an e-ink screen: black ink, thin lines, and no color, 
 | Name on the cover | Playfair Display ExtraBold, drawn by the program | `internal/epub/cover.go` |
 | Front page | The name between lines, then the stories, with the first one larger | `internal/epub/templates/front.xhtml` |
 | Story | Section, headline, one sentence in italics, source and reading time, then the text | `internal/epub/templates/story.xhtml` |
+| Diagram | In shades of gray and as wide as the text, with the name of the source below | `internal/epub/templates/story.xhtml` |
 | Text | The font and size the reader chose on the Kindle, justified, with indented paragraphs | `internal/epub/assets/style.css` |
 | Email | The headlines with links to the original articles | `internal/mail/digest.html` |
 
@@ -349,6 +351,7 @@ To change only the name, edit `newspaper.toml`. Other changes need a new build: 
 | `internal/collect` | Runs up to 3 downloads at once and finds repeated links |
 | `internal/config` | Reads and checks `newspaper.toml` |
 | `internal/curate` | Chooses the stories and checks the summaries |
+| `internal/diagram` | Finds the images of an article and prepares the readable ones for the Kindle |
 | `internal/download` | Downloads a page or feed, up to 10 MB |
 | `internal/epub` | Writes the EPUB file and draws the name on the cover |
 | `internal/feed` | Reads RSS and Atom |
@@ -357,7 +360,7 @@ To change only the name, edit `newspaper.toml`. Other changes need a new build: 
 | `internal/schedule` | Waits for the time of day and retries failed steps |
 | `internal/store` | Saves and queries SQLite |
 
-A story is one row in `items`, identified by its normalized link. Each source that carried it is a row in `occurrences`, with the original title, link, and text. The outcome of each feed download is a row in `fetches`. Each fetched page is a row in `articles`, with the clean HTML of the article, or the reason it is missing. The score and reason for each story are in `reviews`, and the finished texts are in `summaries`. Each successful email is a row in `deliveries`.
+A story is one row in `items`, identified by its normalized link. Each source that carried it is a row in `occurrences`, with the original title, link, and text. The outcome of each feed download is a row in `fetches`. Each fetched page is a row in `articles`, with the clean HTML of the article, or the reason it is missing. The score and reason for each story are in `reviews`, and the finished texts are in `summaries`, with their images in `diagrams`. Each successful email is a row in `deliveries`.
 
 Each story has a label for the text its feed provides: `empty`, `headline` (1 to 99 words), or `full` (100 words or more).
 

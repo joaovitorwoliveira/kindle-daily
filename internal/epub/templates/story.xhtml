@@ -12,6 +12,14 @@
   <hr class="rule"/>
   {{- range $i, $paragraph := .Paragraphs}}
   <p{{if eq $i 0}} class="first"{{end}}>{{$paragraph}}</p>
+  {{- range $n, $diagram := $.Diagrams}}
+  {{- if $diagram.Follows $i}}
+  <div class="diagram">
+    <img src="diagram-{{$.Number}}-{{$n}}.png" alt="{{or $diagram.Description $.Source}}"/>
+    <p class="credit">{{$.Source}}</p>
+  </div>
+  {{- end}}
+  {{- end}}
   {{- end}}
   <p class="end">■</p>
 </body>
