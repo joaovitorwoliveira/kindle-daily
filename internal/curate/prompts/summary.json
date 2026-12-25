@@ -3,8 +3,20 @@
   "properties": {
     "headline": {"type": "string"},
     "deck": {"type": "string"},
-    "paragraphs": {"type": "array", "items": {"type": "string"}}
+    "paragraphs": {"type": "array", "items": {"type": "string"}},
+    "diagrams": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "image": {"type": "integer"},
+          "after_paragraph": {"type": "integer"}
+        },
+        "required": ["image", "after_paragraph"],
+        "additionalProperties": false
+      }
+    }
   },
-  "required": ["headline", "deck", "paragraphs"],
+  "required": ["headline", "deck", "paragraphs", "diagrams"],
   "additionalProperties": false
 }

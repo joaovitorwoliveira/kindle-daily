@@ -19,12 +19,13 @@ const (
 )
 
 type Brief struct {
-	Profile    string
-	Language   string
-	MaxStories int
-	EveryDay   string
-	LeadWords  int
-	StoryWords int
+	Profile     string
+	Language    string
+	MaxStories  int
+	EveryDay    string
+	LeadWords   int
+	StoryWords  int
+	MaxDiagrams int
 }
 
 type Edition struct {

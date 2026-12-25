@@ -26,22 +26,32 @@ type summaryInput struct {
 	Title       string `json:"title"`
 	Article     string `json:"article"`
 	TargetWords int    `json:"target_words"`
+	MaxDiagrams int    `json:"max_diagrams"`
 	Language    string `json:"language"`
 }
 
 type summaryAnswer struct {
-	Headline   string   `json:"headline"`
-	Deck       string   `json:"deck"`
-	Paragraphs []string `json:"paragraphs"`
+	Headline   string          `json:"headline"`
+	Deck       string          `json:"deck"`
+	Paragraphs []string        `json:"paragraphs"`
+	Diagrams   []diagramChoice `json:"diagrams"`
 }
 
 func summarize(ctx context.Context, model ai.Model, brief Brief, story store.Candidate, lead bool) (store.Summary, ai.Reply, error) {
-	article := strings.Join(strings.Fields(feed.PlainText(story.HTML)), " ")
+	article := plainArticle(story.HTML)
+	targetWords := brief.targetWords(len(strings.Fields(article)), lead)
+	var offered []store.Diagram
+	if brief.MaxDiagrams > 0 {
+		var markup string
+		markup, offered = offerDiagrams(ctx, story)
+		article = plainArticle(markup)
+	}
 	input, err := json.Marshal(summaryInput{
 		Source:      story.Source,
 		Title:       story.Title,
 		Article:     article,
-		TargetWords: brief.targetWords(len(strings.Fields(article)), lead),
+		TargetWords: targetWords,
+		MaxDiagrams: min(brief.MaxDiagrams, len(offered)),
 		Language:    brief.Language,
 	})
 	if err != nil {
@@ -54,7 +64,7 @@ func summarize(ctx context.Context, model ai.Model, brief Brief, story store.Can
 		Schema:       summarySchema,
 		Check: func(answer []byte) error {
 			var err error
-			summary, err = readSummary(answer, brief.LeadWords+extraWords)
+			summary, err = readSummary(answer, brief.LeadWords+extraWords, offered, brief.MaxDiagrams)
 			return err
 		},
 	})
@@ -72,7 +82,11 @@ func (b Brief) targetWords(articleWords int, lead bool) int {
 	return min(target, articleWords*3/4)
 }
 
-func readSummary(answer []byte, mostWords int) (store.Summary, error) {
+func plainArticle(markup string) string {
+	return strings.Join(strings.Fields(feed.PlainText(markup)), " ")
+}
+
+func readSummary(answer []byte, mostWords int, offered []store.Diagram, mostDiagrams int) (store.Summary, error) {
 	var parsed summaryAnswer
 	if err := json.Unmarshal(answer, &parsed); err != nil {
 		return store.Summary{}, err
@@ -87,6 +101,7 @@ func readSummary(answer []byte, mostWords int) (store.Summary, error) {
 		Headline: strings.Join(strings.Fields(parsed.Headline), " "),
 		Deck:     strings.Join(strings.Fields(parsed.Deck), " "),
 		Body:     strings.Join(paragraphs, "\n\n"),
+		Diagrams: pickDiagrams(parsed.Diagrams, offered, len(paragraphs), mostDiagrams),
 	}
 	if summary.Headline == "" || summary.Deck == "" || summary.Body == "" {
 		return store.Summary{}, errors.New("the summary has an empty field")
