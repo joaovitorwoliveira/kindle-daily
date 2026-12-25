@@ -33,6 +33,13 @@ type Summary struct {
 	Words    int
 	Model    string
 	Tokens   int
+	Diagrams []Diagram
+}
+
+type Diagram struct {
+	AfterParagraph int
+	Description    string
+	PNG            []byte
 }
 
 type EditionStory struct {
@@ -42,6 +49,7 @@ type EditionStory struct {
 	Body     string
 	Source   string
 	URL      string
+	Diagrams []Diagram
 }
 
 func (s *Store) Candidates(ctx context.Context, cutoff time.Time, edition string, minScore int) ([]Candidate, error) {
@@ -151,16 +159,35 @@ func (s *Store) Summaries(ctx context.Context, edition string) (map[int64]Summar
 }
 
 func (s *Store) SaveSummary(ctx context.Context, edition string, m Summary) error {
-	_, err := s.db.ExecContext(ctx, `
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO summaries (item_id, edition, headline, deck, body, words, model, tokens)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		m.ItemID, edition, m.Headline, m.Deck, m.Body, m.Words, m.Model, m.Tokens)
-	return err
+		m.ItemID, edition, m.Headline, m.Deck, m.Body, m.Words, m.Model, m.Tokens); err != nil {
+		return err
+	}
+	for i, d := range m.Diagrams {
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO diagrams (item_id, position, after_paragraph, description, png)
+			VALUES (?, ?, ?, ?, ?)`,
+			m.ItemID, i+1, d.AfterParagraph, d.Description, d.PNG); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 func (s *Store) EditionStories(ctx context.Context, edition string) ([]EditionStory, error) {
+	diagrams, err := s.diagrams(ctx, edition)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT r.section, m.headline, m.deck, m.body, o.source, o.url
+		SELECT m.item_id, r.section, m.headline, m.deck, m.body, o.source, o.url
 		FROM summaries m JOIN reviews r USING (edition, item_id) JOIN occurrences o ON o.id = (
 			SELECT id FROM occurrences WHERE item_id = m.item_id ORDER BY text_kind = ? DESC, id LIMIT 1
 		)
@@ -174,11 +201,34 @@ func (s *Store) EditionStories(ctx context.Context, edition string) ([]EditionSt
 	defer rows.Close()
 	var stories []EditionStory
 	for rows.Next() {
+		var id int64
 		var story EditionStory
-		if err := rows.Scan(&story.Section, &story.Headline, &story.Deck, &story.Body, &story.Source, &story.URL); err != nil {
+		if err := rows.Scan(&id, &story.Section, &story.Headline, &story.Deck, &story.Body, &story.Source, &story.URL); err != nil {
 			return nil, err
 		}
+		story.Diagrams = diagrams[id]
 		stories = append(stories, story)
 	}
 	return stories, rows.Err()
+}
+
+func (s *Store) diagrams(ctx context.Context, edition string) (map[int64][]Diagram, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT item_id, after_paragraph, description, png
+		FROM diagrams JOIN summaries USING (item_id)
+		WHERE edition = ? ORDER BY item_id, position`, edition)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	diagrams := map[int64][]Diagram{}
+	for rows.Next() {
+		var id int64
+		var d Diagram
+		if err := rows.Scan(&id, &d.AfterParagraph, &d.Description, &d.PNG); err != nil {
+			return nil, err
+		}
+		diagrams[id] = append(diagrams[id], d)
+	}
+	return diagrams, rows.Err()
 }

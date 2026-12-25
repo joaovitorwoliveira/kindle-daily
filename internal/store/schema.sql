@@ -63,6 +63,15 @@ CREATE TABLE IF NOT EXISTS summaries (
     tokens   INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS diagrams (
+    item_id         INTEGER NOT NULL REFERENCES summaries (item_id),
+    position        INTEGER NOT NULL,
+    after_paragraph INTEGER NOT NULL,
+    description     TEXT NOT NULL,
+    png             BLOB NOT NULL,
+    PRIMARY KEY (item_id, position)
+);
+
 CREATE TABLE IF NOT EXISTS deliveries (
     edition TEXT NOT NULL,
     target  TEXT NOT NULL CHECK (target IN ('kindle', 'email')),
