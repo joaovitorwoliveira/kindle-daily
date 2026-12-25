@@ -20,6 +20,11 @@ max_stories = 4
 lead_words = 650
 story_words = 450
 
+# Optional: the most diagrams copied from each article, from 0 to 4.
+# Remove the "#" to use it. The images belong to their authors, so use
+# this only in a newspaper for yourself.
+# max_diagrams = 2
+
 # The AI subscriptions you have: "antigravity", "claude", or "codex".
 # The first one does the work. The next ones enter only if it fails.
 # After a change here, run: docker compose build

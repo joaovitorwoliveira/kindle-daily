@@ -38,7 +38,7 @@ func (e scriptedEditor) Ask(_ context.Context, request ai.Request) (ai.Reply, er
 		if input.Title == e.failing {
 			return ai.Reply{}, errors.New("no answer")
 		}
-		answer = map[string]any{"headline": "Headline " + input.Title, "deck": "Deck.", "paragraphs": []string{strings.Repeat("word ", 90)}}
+		answer = map[string]any{"headline": "Headline " + input.Title, "deck": "Deck.", "paragraphs": []string{strings.Repeat("word ", 90)}, "diagrams": []map[string]int{{"image": 1, "after_paragraph": 1}}}
 	}
 	encoded, err := json.Marshal(answer)
 	if err != nil {

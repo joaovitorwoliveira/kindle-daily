@@ -51,12 +51,17 @@ func latestEdition(ctx context.Context, db *store.Store) (time.Time, []store.Edi
 func newBook(newspaper config.Newspaper, runAt time.Time, stories []store.EditionStory) epub.Book {
 	book := epub.Book{Name: newspaper.Name, Language: newspaper.Language, CollectedAt: runAt}
 	for _, story := range stories {
+		var diagrams []epub.Diagram
+		for _, diagram := range story.Diagrams {
+			diagrams = append(diagrams, epub.Diagram(diagram))
+		}
 		book.Stories = append(book.Stories, epub.Story{
 			Section:    story.Section,
 			Headline:   story.Headline,
 			Deck:       story.Deck,
 			Source:     story.Source,
 			Paragraphs: strings.Split(story.Body, "\n\n"),
+			Diagrams:   diagrams,
 		})
 	}
 	return book
