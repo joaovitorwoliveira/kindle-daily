@@ -30,11 +30,14 @@ func choose(stories pool, publishedEvents []string, everyDay string, places int)
 	for _, review := range stories.done {
 		selected.count(review)
 	}
-	if everyDay != "" && selected.inSection[strings.ToLower(everyDay)] == 0 {
-		selected.fill(inSection(everyDay, stories.fresh, stories.earlier), min(1, places))
+	daily := strings.ToLower(everyDay)
+	isDaily := func(review store.Review) bool { return sectionKey(review) == daily }
+	if everyDay != "" && selected.inSection[daily] == 0 {
+		selected.fill(only(slices.Concat(stories.fresh, stories.earlier), isDaily), min(1, places))
 	}
-	selected.fill(stories.fresh, places)
-	selected.fill(stories.earlier, places)
+	isOther := func(review store.Review) bool { return !isDaily(review) }
+	selected.fill(only(stories.fresh, isOther), places)
+	selected.fill(only(stories.earlier, isOther), places)
 	return selected.chosen
 }
 
@@ -68,10 +71,14 @@ func (s *selection) count(review store.Review) {
 	s.inSection[sectionKey(review)]++
 }
 
-func inSection(section string, groups ...[]store.Review) []store.Review {
-	return slices.DeleteFunc(slices.Concat(groups...), func(review store.Review) bool {
-		return sectionKey(review) != strings.ToLower(section)
-	})
+func only(reviews []store.Review, wanted func(store.Review) bool) []store.Review {
+	var kept []store.Review
+	for _, review := range reviews {
+		if wanted(review) {
+			kept = append(kept, review)
+		}
+	}
+	return kept
 }
 
 func sectionKey(review store.Review) string { return strings.ToLower(review.Section) }

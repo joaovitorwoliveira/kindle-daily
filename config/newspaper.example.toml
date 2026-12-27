@@ -11,7 +11,7 @@ language = "en"
 # The most stories in one edition. Some days have fewer.
 max_stories = 4
 
-# Optional: a subject that keeps one place in every edition.
+# Optional: a subject with one story in every edition, never more.
 # Remove the "#" to use it.
 # every_day = "System Design"
 

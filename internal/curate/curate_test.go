@@ -407,6 +407,25 @@ func TestTheDailySubjectKeepsOnePlace(t *testing.T) {
 	}
 }
 
+func TestTheDailySubjectNeverFillsTheFreePlaces(t *testing.T) {
+	db := openStore(t)
+	addStories(t, db, today.AddDate(0, 0, -3), "earlier design")
+	addStories(t, db, today, "design 1", "design 2", "design 3", "news")
+	editor := newEditor(map[string]int{"earlier design": 9, "design 1": 9, "design 2": 10, "design 3": 9, "news": 7})
+	for _, title := range []string{"earlier design", "design 1", "design 2", "design 3"} {
+		editor.sections[title] = "System Design"
+	}
+	withDesign := brief
+	withDesign.EveryDay = "system design"
+	for range 2 {
+		edition, err := Run(t.Context(), db, editor, withDesign, today, 24*time.Hour)
+		if err != nil {
+			t.Fatal(err)
+		}
+		assertChosen(t, edition, "design 2", "news")
+	}
+}
+
 func TestNewStoriesComeBeforeBetterEarlierOnes(t *testing.T) {
 	db := openStore(t)
 	addStories(t, db, today, "earlier")
