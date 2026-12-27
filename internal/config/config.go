@@ -31,6 +31,7 @@ type Newspaper struct {
 	Language     language.Language `toml:"-"`
 	MaxStories   int               `toml:"max_stories"`
 	EveryDay     string            `toml:"every_day"`
+	EveryDayMax  int               `toml:"every_day_max"`
 	LeadWords    int               `toml:"lead_words"`
 	StoryWords   int               `toml:"story_words"`
 	MaxDiagrams  int               `toml:"max_diagrams"`
@@ -39,7 +40,7 @@ type Newspaper struct {
 }
 
 func Read(path string) (Newspaper, error) {
-	newspaper := Newspaper{LanguageCode: language.Default, MaxStories: 4, LeadWords: 650, StoryWords: 450}
+	newspaper := Newspaper{LanguageCode: language.Default, MaxStories: 4, EveryDayMax: mostStories, LeadWords: 650, StoryWords: 450}
 	details, err := toml.DecodeFile(path, &newspaper)
 	if errors.Is(err, os.ErrNotExist) {
 		return Newspaper{}, fmt.Errorf("no newspaper settings at %s: copy config/newspaper.example.toml to that path and edit it", path)
@@ -74,6 +75,8 @@ func (n Newspaper) problems() []error {
 	}
 	report(n.MaxStories >= 1 && n.MaxStories <= mostStories, "max_stories must be from 1 to %d", mostStories)
 	report(n.EveryDay == "" || isLabel(n.EveryDay) && utf8.RuneCountInString(n.EveryDay) <= longestSection, "every_day must be one section name with up to %d characters", longestSection)
+	report(n.EveryDayMax >= 1 && n.EveryDayMax <= mostStories, "every_day_max must be from 1 to %d", mostStories)
+	report(n.EveryDay != "" || n.EveryDayMax == mostStories, "every_day_max needs every_day")
 	report(n.StoryWords >= fewestWords && n.StoryWords <= mostWords, "story_words must be from %d to %d", fewestWords, mostWords)
 	report(n.LeadWords >= n.StoryWords && n.LeadWords <= mostWords, "lead_words must be from story_words to %d", mostWords)
 	report(n.MaxDiagrams >= 0 && n.MaxDiagrams <= mostDiagrams, "max_diagrams must be from 0 to %d", mostDiagrams)
