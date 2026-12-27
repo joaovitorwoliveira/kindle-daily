@@ -22,6 +22,7 @@ const (
 	flatShades      = 3
 	smallestFlat    = 0.6
 	largestOneShade = 0.99
+	smallestLetter  = 0.0095
 )
 
 var (
@@ -29,6 +30,8 @@ var (
 	errShape      = errors.New("the image is too tall or too long for the page")
 	errTooLarge   = errors.New("the image has too many pixels")
 	errNotDiagram = errors.New("the image looks like a photo or is empty")
+	errNoLabels   = errors.New("the image has no text, like a logo")
+	errTinyText   = errors.New("the text of the image is too small for the page")
 )
 
 func Prepare(content []byte) ([]byte, error) {
@@ -51,6 +54,13 @@ func Prepare(content []byte) ([]byte, error) {
 	page := onWhitePaper(original)
 	if !looksDrawn(page) {
 		return nil, errNotDiagram
+	}
+	letters, found := letterHeight(page)
+	switch {
+	case !found:
+		return nil, errNoLabels
+	case letters < smallestLetter:
+		return nil, errTinyText
 	}
 	var file bytes.Buffer
 	encoder := png.Encoder{CompressionLevel: png.BestCompression}
