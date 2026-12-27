@@ -33,6 +33,7 @@ func curateNews(ctx context.Context, settings settings, model ai.Model, window t
 		Language:    settings.newspaper.Language.Name,
 		MaxStories:  settings.newspaper.MaxStories,
 		EveryDay:    settings.newspaper.EveryDay,
+		EveryDayMax: settings.newspaper.EveryDayMax,
 		LeadWords:   settings.newspaper.LeadWords,
 		StoryWords:  settings.newspaper.StoryWords,
 		MaxDiagrams: settings.newspaper.MaxDiagrams,

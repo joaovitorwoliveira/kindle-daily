@@ -23,6 +23,7 @@ type Brief struct {
 	Language    string
 	MaxStories  int
 	EveryDay    string
+	EveryDayMax int
 	LeadWords   int
 	StoryWords  int
 	MaxDiagrams int
@@ -117,7 +118,7 @@ func Run(ctx context.Context, db *store.Store, model ai.Model, brief Brief, runA
 		}
 	}
 	sortByScore(ranked)
-	chosen := choose(stories, events, brief.EveryDay, brief.MaxStories-len(summaries))
+	chosen := choose(stories, events, brief, brief.MaxStories-len(summaries))
 	failures := map[int64]error{}
 	lead := leadStory(ranked, chosen, summaries)
 	for result := range summarizeAll(ctx, model, brief, chosen, byID, lead) {
