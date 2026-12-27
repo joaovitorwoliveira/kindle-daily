@@ -3,8 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
-	"image"
-	"image/draw"
+	"image/color"
 	"image/png"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +14,7 @@ import (
 	"time"
 
 	"github.com/joaovitorwoliveira/kindle-daily/internal/ai"
+	"github.com/joaovitorwoliveira/kindle-daily/internal/diagramtest"
 	"github.com/joaovitorwoliveira/kindle-daily/internal/feed"
 	"github.com/joaovitorwoliveira/kindle-daily/internal/store"
 )
@@ -57,9 +57,7 @@ func serveIllustratedArticle(t *testing.T) *httptest.Server {
 			fmt.Fprintf(w, `<html><body><article>%s<img src="/flow.png" alt="The path of a request">%s</article></body></html>`, text, text)
 			return
 		}
-		picture := image.NewGray(image.Rect(0, 0, 800, 400))
-		draw.Draw(picture, picture.Bounds(), image.White, image.Point{}, draw.Src)
-		draw.Draw(picture, image.Rect(100, 100, 300, 300), image.Black, image.Point{}, draw.Src)
+		picture := diagramtest.Labelled(800, 400, 2, color.Black, color.White)
 		if err := png.Encode(w, picture); err != nil {
 			t.Error(err)
 		}
