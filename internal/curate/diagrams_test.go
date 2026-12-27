@@ -1,9 +1,7 @@
 package curate
 
 import (
-	"image"
 	"image/color"
-	"image/draw"
 	"image/png"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/joaovitorwoliveira/kindle-daily/internal/diagramtest"
 	"github.com/joaovitorwoliveira/kindle-daily/internal/feed"
 	"github.com/joaovitorwoliveira/kindle-daily/internal/store"
 )
@@ -23,13 +22,11 @@ func serveImages(t *testing.T, requests *[]string) *httptest.Server {
 			http.NotFound(w, r)
 			return
 		}
-		size := image.Rect(0, 0, 800, 400)
+		width, height := 800, 400
 		if r.URL.Path == "/small.png" {
-			size = image.Rect(0, 0, 80, 40)
+			width, height = 80, 40
 		}
-		picture := image.NewGray(size)
-		draw.Draw(picture, picture.Bounds(), image.White, image.Point{}, draw.Src)
-		draw.Draw(picture, image.Rect(0, 0, size.Dx()/4, size.Dy()), image.NewUniform(color.Black), image.Point{}, draw.Src)
+		picture := diagramtest.Labelled(width, height, 2, color.Black, color.White)
 		if err := png.Encode(w, picture); err != nil {
 			t.Error(err)
 		}

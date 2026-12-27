@@ -335,7 +335,7 @@ The newspaper is made for an e-ink screen: black ink, thin lines, and no color, 
 | Name on the cover | Playfair Display ExtraBold, drawn by the program | `internal/epub/cover.go` |
 | Front page | The name between lines, then the stories, with the first one larger | `internal/epub/templates/front.xhtml` |
 | Story | Section, headline, one sentence in italics, source and reading time, then the text | `internal/epub/templates/story.xhtml` |
-| Diagram | In shades of gray and as wide as the text, with the name of the source below | `internal/epub/templates/story.xhtml` |
+| Diagram | In shades of gray and as wide as the text, with the name of the source below. Images without text, such as logos, and diagrams with letters too small for the Kindle are left out | `internal/epub/templates/story.xhtml` |
 | Text | The font and size the reader chose on the Kindle, justified, with indented paragraphs | `internal/epub/assets/style.css` |
 | Email | The headlines with links to the original articles | `internal/mail/digest.html` |
 
