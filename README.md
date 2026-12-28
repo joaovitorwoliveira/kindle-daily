@@ -58,7 +58,7 @@ Check that Git and Docker with Compose work on the computer that will run it. Th
 
 **3. Write the two files**
 
-- `config/newspaper.toml`: copy `config/newspaper.example.toml`, then set the name, the language, the `[[ai]]` list, and the sources. List only the plans the person has, with the main one first. Find the RSS or Atom feed of each site and suggest others that match the answers. Aim for at least 8 sources that publish full articles, so that most days have enough good stories. If the person wants to learn about one subject every day, set `every_day`. About 230 words take one minute to read, so choose `max_stories`, `lead_words`, and `story_words` to fit the reading time.
+- `config/newspaper.toml`: copy `config/newspaper.example.toml`, then set the name, the language, the `[[ai]]` list, and the sources. List only the plans the person has, with the main one first. Find the RSS or Atom feed of each site and suggest others that match the answers. Aim for at least 8 sources that publish full articles, so that most days have enough good stories. If the person wants to learn about one subject every day, set `every_day`. If the person wants only one story about it, also set `every_day_max = 1`. About 230 words take one minute to read, so choose `max_stories`, `lead_words`, and `story_words` to fit the reading time.
 - `config/profile.md`: copy `config/profile.example.md` and rewrite it with the answers. Show it to the person.
 
 Run `docker compose build`, then `docker compose run --rm kindle-daily collect`. This is the real test of a feed: some sites refuse `curl` or a browser name but accept this program. Replace any source that fails, then run it again. If a site the person likes has no feed, tell them and suggest another.
@@ -145,6 +145,7 @@ feed = "https://wwd.com/feed/"
 - `[[ai]]` says which AI plan to use. See [Set up the AI](#set-up-the-ai).
 - Each source needs an RSS or Atom feed. To find one, search the web for the name of the site and "RSS".
 - `every_day = "System Design"` keeps one place in every edition for the best story about that subject. It can be new or from the last 7 days. If no story about it has a score of 7 or more, the place goes to another subject. Write the name in the language of the newspaper, and choose sources that publish about it. It is optional.
+- `every_day_max = 1` is the most stories about the `every_day` subject in one edition. Without it, good stories about that subject can also take the other places. It is optional.
 - `max_diagrams = 2` puts up to 2 diagrams of the original article in each summary, when they help to explain it. It is optional, goes from 0 to 4, and is off by default. The AI chooses them from the text around each image, and does not see the image. Photos, square ads, tall images, and images less than 600 pixels wide are left out, but the filter is not perfect. The images belong to their authors, so use this only in a newspaper for yourself.
 - `lead_words` is for the first story and `story_words` is for the others. Short articles get shorter summaries.
 - `max_stories`, `lead_words`, and `story_words` are optional. The defaults are 4, 650, and 450.

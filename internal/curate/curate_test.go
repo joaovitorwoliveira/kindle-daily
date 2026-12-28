@@ -390,7 +390,7 @@ func TestTheDailySubjectKeepsOnePlace(t *testing.T) {
 			addStories(t, db, today.AddDate(0, 0, -3), slices.Sorted(maps.Keys(test.earlier))...)
 			addStories(t, db, today, slices.Concat(slices.Sorted(maps.Keys(news)), slices.Sorted(maps.Keys(test.fresh)))...)
 			withDesign := brief
-			withDesign.EveryDay = "System Design"
+			withDesign.EveryDay, withDesign.EveryDayMax = "System Design", 20
 			for range 2 {
 				edition, err := Run(t.Context(), db, editor, withDesign, today, 24*time.Hour)
 				if err != nil {
@@ -402,6 +402,38 @@ func TestTheDailySubjectKeepsOnePlace(t *testing.T) {
 			}
 			if want := []string{"System Design"}; !slices.Equal(editor.everyDay, want) {
 				t.Errorf("the model was told %q, want %q", editor.everyDay, want)
+			}
+		})
+	}
+}
+
+func TestTheDailySubjectStopsAtItsLimit(t *testing.T) {
+	tests := map[string]struct {
+		limit int
+		want  []string
+	}{
+		"one":      {limit: 1, want: []string{"design 2", "news"}},
+		"two":      {limit: 2, want: []string{"design 1", "design 2", "news"}},
+		"no limit": {limit: 20, want: []string{"design 1", "design 2", "design 3", "news"}},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			db := openStore(t)
+			addStories(t, db, today, "design 1", "design 2", "design 3", "news")
+			editor := newEditor(map[string]int{"design 1": 9, "design 2": 10, "design 3": 8, "news": 7})
+			for _, title := range []string{"design 1", "design 2", "design 3"} {
+				editor.sections[title] = "System Design"
+			}
+			withDesign := brief
+			withDesign.EveryDay, withDesign.EveryDayMax = "system design", test.limit
+			for range 2 {
+				edition, err := Run(t.Context(), db, editor, withDesign, today, 24*time.Hour)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := slices.Sorted(slices.Values(chosenTitles(edition))); !slices.Equal(got, test.want) {
+					t.Errorf("chosen %v, want %v", got, test.want)
+				}
 			}
 		})
 	}

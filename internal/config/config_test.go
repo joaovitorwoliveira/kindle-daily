@@ -57,6 +57,18 @@ func TestTheDailySubjectIsOptional(t *testing.T) {
 	}
 }
 
+func TestTheDailySubjectHasNoLimitUnlessChosen(t *testing.T) {
+	for setting, want := range map[string]int{"": mostStories, "every_day_max = 1\n": 1} {
+		newspaper, err := readText(t, "name = \"News\"\nevery_day = \"System Design\"\n"+setting+source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if newspaper.EveryDayMax != want {
+			t.Errorf("%q: got %d, want %d", setting, newspaper.EveryDayMax, want)
+		}
+	}
+}
+
 func TestDiagramsAreOffUnlessChosen(t *testing.T) {
 	for setting, want := range map[string]int{"": 0, "max_diagrams = 2\n": 2} {
 		newspaper, err := readText(t, "name = \"News\"\n"+setting+source)
@@ -103,6 +115,8 @@ func TestInvalidSettingsAreExplained(t *testing.T) {
 		"no stories":         {name + "max_stories = 0\n" + source, "max_stories must be"},
 		"two daily subjects": {name + "every_day = [\"A\", \"B\"]\n" + source, "every_day"},
 		"long daily subject": {name + "every_day = \"" + strings.Repeat("a", 31) + "\"\n" + source, "every_day must be"},
+		"no daily stories":   {name + "every_day = \"A\"\nevery_day_max = 0\n" + source, "every_day_max must be from 1 to 20"},
+		"limit of nothing":   {name + "every_day_max = 1\n" + source, "every_day_max needs every_day"},
 		"short summaries":    {name + "story_words = 10\n" + source, "story_words must be"},
 		"lead is shorter":    {name + "lead_words = 300\n" + source, "lead_words must be"},
 		"many diagrams":      {name + "max_diagrams = 5\n" + source, "max_diagrams must be from 0 to 4"},

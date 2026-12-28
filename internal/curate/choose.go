@@ -20,18 +20,25 @@ type selection struct {
 	chosen     []store.Review
 	usedEvents map[string]bool
 	inSection  map[string]int
+	daily      string
+	dailyMax   int
 }
 
-func choose(stories pool, publishedEvents []string, everyDay string, places int) []store.Review {
-	selected := selection{usedEvents: map[string]bool{}, inSection: map[string]int{}}
+func choose(stories pool, publishedEvents []string, brief Brief, places int) []store.Review {
+	selected := selection{
+		usedEvents: map[string]bool{},
+		inSection:  map[string]int{},
+		daily:      strings.ToLower(brief.EveryDay),
+		dailyMax:   brief.EveryDayMax,
+	}
 	for _, event := range publishedEvents {
 		selected.usedEvents[event] = true
 	}
 	for _, review := range stories.done {
 		selected.count(review)
 	}
-	if everyDay != "" && selected.inSection[strings.ToLower(everyDay)] == 0 {
-		selected.fill(inSection(everyDay, stories.fresh, stories.earlier), min(1, places))
+	if brief.EveryDay != "" && selected.inSection[selected.daily] == 0 {
+		selected.fill(inSection(brief.EveryDay, stories.fresh, stories.earlier), min(1, places))
 	}
 	selected.fill(stories.fresh, places)
 	selected.fill(stories.earlier, places)
@@ -52,7 +59,7 @@ func (s *selection) fill(reviews []store.Review, places int) {
 func (s *selection) best(reviews []store.Review) (best store.Review, found bool) {
 	bestValue := 0
 	for _, review := range reviews {
-		if review.Score < minScore || s.usedEvents[review.Event] {
+		if review.Score < minScore || s.usedEvents[review.Event] || s.dailyIsFull(review) {
 			continue
 		}
 		value := review.Score - s.inSection[sectionKey(review)]
@@ -61,6 +68,10 @@ func (s *selection) best(reviews []store.Review) (best store.Review, found bool)
 		}
 	}
 	return best, found
+}
+
+func (s *selection) dailyIsFull(review store.Review) bool {
+	return s.daily != "" && sectionKey(review) == s.daily && s.inSection[s.daily] >= s.dailyMax
 }
 
 func (s *selection) count(review store.Review) {
