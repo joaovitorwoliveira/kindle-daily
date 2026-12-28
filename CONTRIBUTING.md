@@ -36,3 +36,20 @@ For a small fix, open a pull request directly. For a new feature or setting, ope
 To add a language, you only need to translate one file. See [Make it yours](README.md#make-it-yours).
 
 By contributing, you agree that your work uses the [MIT License](LICENSE).
+
+## Versions
+
+Versions follow [Semantic Versioning](https://semver.org). What counts is the effect on people who already use the newspaper, not the size of the change. A maintainer gives each pull request one label:
+
+| Label | Use it when | Next version after 1.0.0 |
+| --- | --- | --- |
+| `patch` | It corrects a problem | 1.0.1 |
+| `minor` | It adds something, and current settings still work | 1.1.0 |
+| `major` | People must change something when they update, such as a setting | 2.0.0 |
+| `skip-release` | It changes nothing for people who use it, such as documentation or checks | No new version |
+
+If your change needs new settings or commands from people who update, say so in the pull request.
+
+After each merge, GitHub updates a draft on the [releases page](https://github.com/joaovitorwoliveira/kindle-daily/releases) with the next version and the list of changes. Only maintainers see the draft. The highest label decides the version, and a change without a label counts as `patch`. The version comes out only when one of them publishes it.
+
+If a label was wrong, correct it on the pull request and run the **Release draft** workflow on the Actions page.
